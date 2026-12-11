@@ -1,5 +1,5 @@
 # Sidra Cold Vault — 100% Air-Gapped Offline Hardware Wallet Signer
-
+. 
 **Sidra Cold Vault** adalah aplikasi keamanan kriptografi berbasis Android yang dirancang khusus untuk mengubah perangkat *smartphone* bekas menjadi **Air-Gapped Hardware Wallet** mandiri (setara perangkat keras seperti SafePal S1 Pro atau Keystone 3 Pro).
 
 Seluruh siklus pembuatan kunci rahasia (*seed phrase*), enkripsi *private key*, hingga penandatanganan transaksi dilakukan secara luring (*offline*) tanpa menyentuh jaringan internet, menggunakan pertukaran kode QR dua arah (**Two-Way Air-Gapped QR Protocol**).
