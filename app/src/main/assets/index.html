@@ -4,21 +4,26 @@
 <title>Sidra Cold Vault</title><link rel="stylesheet" href="css/vault.css"></head>
 <body>
 <div id="oled-screen">
+<i id="led" aria-hidden="true"></i>
 <header>
   <div class="brand"><b>SIDRA COLD VAULT</b><div class="tags"><span id="badge" class="tag ok">100% AIR-GAPPED OFFLINE</span><span id="mode" class="tag" hidden></span></div></div>
-  <button id="lock" class="lockbtn" hidden aria-label="Kunci sekarang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
 </header>
 <main id="main"></main>
 <div id="modal" hidden></div><div id="toast" hidden></div>
+<div id="screen-off"><p id="off-hint">Tekan tombol ⏻ POWER untuk menyalakan</p></div>
+<div id="boot-screen"><div id="boot-logo-slot"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2ee6d0" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M14.5 9.5a3.5 3.5 0 1 0 0 5 2.8 2.8 0 1 1 0-5z"/></svg></div><h1>SIDRA COLD VAULT</h1><p>Initializing Offline Secure Vault...</p><div class="bar"><i></i></div></div>
 </div>
 <div id="keypad">
-  <div class="col"><button class="hw" data-k="vault"><span>🏠</span>VAULT</button><button class="hw" data-k="back"><span>↩</span>BACK</button></div>
-  <div class="dpad">
-    <button class="up" data-k="up" aria-label="Atas">▲</button><button class="left" data-k="left" aria-label="Kiri">◀</button>
-    <button class="right" data-k="right" aria-label="Kanan">▶</button><button class="down" data-k="down" aria-label="Bawah">▼</button>
-    <button class="ok" data-k="ok">OK /<br>SIGN</button>
+  <div class="util"><button class="hw" data-k="vault"><span>🏠</span>VAULT</button><button class="hw power" data-k="power" aria-label="Power"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>POWER</button><button class="hw" data-k="lock"><span>🔒</span>LOCK</button></div>
+  <div class="pad">
+    <button class="hw" data-k="back"><span>↩</span>BACK</button>
+    <div class="dpad">
+      <button class="up" data-k="up" aria-label="Atas">▲</button><button class="left" data-k="left" aria-label="Mode QR sebelumnya">◀ QR</button>
+      <button class="right" data-k="right" aria-label="Mode QR berikutnya">QR ▶</button><button class="down" data-k="down" aria-label="Bawah">▼</button>
+      <button class="ok" data-k="ok">OK /<br>SIGN</button>
+    </div>
+    <div class="col"><button class="hw" data-k="settings"><span>⚙</span>SET</button><button class="hw" data-k="scan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>SCAN</button></div>
   </div>
-  <div class="col"><button class="hw" data-k="settings"><span>⚙</span>SETTINGS</button><button class="hw" data-k="scan"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>SCAN QR</button></div>
 </div>
 <script src="vendor/ethers.umd.min.js"></script>
 <script src="vendor/qrcode.min.js"></script>
