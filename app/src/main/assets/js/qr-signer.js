@@ -21,10 +21,11 @@ const QRS = (() => {
     document.querySelectorAll('video').forEach(v => { if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); });
   }
   async function scan(onText, onProgress) {
-    await stop(); asm = {}; let dec = new URLib.URDecoder(), done = false; scanner = new Html5Qrcode('reader');
+    await stop(); asm = {}; let dec = window.URLib ? new URLib.URDecoder() : null, done = false; scanner = new Html5Qrcode('reader');
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, txt => {
       if (done) return;
       if (/^ur:/i.test(txt)) {
+        if (!dec) return onProgress && onProgress('Pustaka UR tidak ada di APK ini');
         dec.receivePart(txt.toLowerCase());
         if (!dec.isComplete()) return onProgress && onProgress(`Memindai ${Math.round(dec.estimatedPercentComplete() * 100)}%`);
         done = true; return onText(dec.isSuccess() ? dec.resultUR() : '');
