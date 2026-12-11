@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s), root = $('#main');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let tab = 'vault', sel = 0, hiddenAt = 0, idle = null, pendingMnemonic = null; // seed baru, hanya di memori
-const PP_GUIDE = `<div class="guide"><b>Panduan kata ke-13 / ke-25</b><ul><li>Cukup ketik 1 kata sandi tambahan saja (tidak perlu mengetik ulang 12 kata utama).</li><li>Biarkan KOSONG untuk membuka Dompet Utama.</li><li>Jika diisi kata tambahan, alamat dompet (0x...) akan otomatis berubah menjadi Dompet Rahasia terpisah. Pastikan tidak salah huruf besar/kecil atau spasi karena salah 1 karakter akan membuka alamat kosong yang berbeda.</li></ul></div>`;
+const PP_GUIDE = `<div class="guide"><b>Panduan kata ke-13 / ke-25</b><ul><li>Cukup ketik 1 kata sandi tambahan saja (tidak perlu mengetik ulang 12 kata utama).</li><li>Biarkan KOSONG untuk membuka Dompet Utama.</li><li>Berlaku untuk dompet seed yang sedang aktif. Jika diisi kata tambahan, alamat dompet (0x...) akan otomatis berubah menjadi Dompet Rahasia terpisah. Pastikan tidak salah huruf besar/kecil atau spasi karena salah 1 karakter akan membuka alamat kosong yang berbeda.</li></ul></div>`;
 
 // ---------- util UI ----------
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, 3500); }
@@ -34,6 +34,7 @@ const seedGrid = t => `<div class="seed">${t.split(' ').map((w, i) => `<span>${i
 const addrHtml = a => `<code><mark>${a.slice(0, 8)}</mark>${a.slice(8, -6)}<mark>${a.slice(-6)}</mark></code>`;
 
 // ---------- status, kunci, auto-lock ----------
+function modeBadge() { const m = $('#mode'); m.hidden = Vault.locked(); if (!m.hidden) { m.textContent = Vault.hidden() ? 'Hidden Vault' : 'Dompet Utama'; m.className = 'chip ' + (Vault.hidden() ? 'hid' : 'okc'); } }
 function netBadge() { const b = $('#badge'), on = navigator.onLine;
   b.className = 'badge ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'JARINGAN AKTIF: matikan WiFi & data seluler' : '100% AIR-GAPPED OFFLINE VAULT'; }
 addEventListener('online', netBadge); addEventListener('offline', netBadge);
@@ -48,7 +49,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- boot / unlock / onboarding ----------
 function boot() {
-  netBadge(); $('#nav').hidden = true; $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
+  netBadge(); modeBadge(); $('#nav').hidden = true; $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
   if (!Vault.exists()) return onboarding(false);
   root.innerHTML = `<h2>Vault terkunci</h2><div class="card">${pinField}
     <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="password" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
@@ -61,33 +62,65 @@ function boot() {
   $('#un').onclick = go; $('#pin').onkeydown = e => e.key === 'Enter' && go();
 }
 function onboarding(cancelable) {
-  $('#nav').hidden = true;
-  root.innerHTML = `<h2>${cancelable ? 'Tambah / Pulihkan Dompet' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet saat ini akan DIGANTI setelah proses selesai.' : 'Penandatangan transaksi offline. Kunci tidak pernah meninggalkan perangkat ini.'}</p>
-  <button class="big" id="cw">Buat Dompet Baru</button><button class="big ghost" id="iw">Pulihkan Dompet Lama</button>${cancelable ? '<button class="big ghost" id="bk">Batal</button>' : ''}`;
-  if (cancelable) $('#bk').onclick = main;
-  const confirmReplace = async () => !Vault.exists() || await ask('Ganti dompet?', '<div class="warn">Peringatan: Dompet saat ini akan diganti. Pastikan Anda sudah mencatat 12 kata dompet lama!</div>', 'Ya, lanjutkan', null, s => s.querySelector('[data-ok]').className = 'danger');
-  $('#cw').onclick = async () => {
-    if (!await confirmReplace()) return;
-    const w = await ask('Jumlah kata seed', '<div class="seg"><button type="button" class="active" data-w="12">12 kata</button><button type="button" data-w="24">24 kata</button></div><input id="words" type="hidden" value="12">', 'Lanjut', null, s => segs(s, 'data-w', 'words'));
-    if (!w) return; const pin = await newPin(); if (!pin) return;
-    pendingMnemonic = ethers.utils.entropyToMnemonic(ethers.utils.randomBytes(+w.words === 24 ? 32 : 16)); arm();
-    const ok = await ask('Seed phrase baru (belum disimpan)', seedGrid(pendingMnemonic) + '<p class="dim">Tulis berurutan di kertas. Siapa pun yang memiliki kata ini menguasai dana Anda. Dompet baru disimpan hanya setelah Anda menekan tombol simpan.</p>', 'Saya Sudah Catat & Simpan', null, null, 'Batal / Tutup');
-    const mn = pendingMnemonic; pendingMnemonic = null; arm();
-    if (!ok || !mn) { toast('Dibatalkan, tidak ada yang disimpan'); return; }
-    try { await Vault.importSeed(mn, pin); sel = 0; main(); } catch (e) { toast(e.message); }
+  $('#nav').hidden = !cancelable; QRS.stop();
+  root.innerHTML = `<h2>${cancelable ? 'Tambah Wallet Baru' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet yang sudah ada tetap aman, tidak ditimpa.' : 'Penandatangan transaksi offline.'}</p>
+  <input id="wn" maxlength="24" placeholder="Nama dompet (opsional)"><button class="big" id="cw">Buat Seed Baru</button><button class="big ghost" id="is">Impor Seed Phrase</button><button class="big ghost" id="ik">Impor Private Key</button>${cancelable ? '<button class="big ghost" id="bk">Batal</button>' : ''}`;
+  if (cancelable) $('#bk').onclick = manageView;
+  const getPin = async () => {
+    if (!Vault.exists()) return newPin();
+    const p = await askPin('Masukkan PIN Anda');
+    return p && await attempt(async () => { await Vault.reveal(p); return p; });
   };
-  $('#iw').onclick = async () => {
-    if (!await confirmReplace()) return;
-    const v = await ask('Import / Recovery Wallet',
-      `<div class="seg"><button type="button" class="active" data-m="seed">Seed Phrase</button><button type="button" data-m="pk">Private Key</button></div><input id="mode" type="hidden" value="seed">
-       <div id="p-seed"><textarea id="mn" placeholder="12 atau 24 kata, dipisah spasi" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea><p class="dim">Spasi berlebih dan huruf besar dirapikan otomatis. Passphrase (kata ke-25) dimasukkan saat membuka vault.</p></div>
-       <div id="p-pk" hidden><input id="pk" type="password" autocomplete="off" placeholder="0x… (64 hex)"></div>`, 'Lanjut',
-      v => { try { v.mode === 'seed' ? Vault.checkMnemonic(v.mn) : Vault.checkKey(v.pk); return ''; } catch (e) { return e.message; } },
-      s => segs(s, 'data-m', 'mode', m => { s.querySelector('#p-seed').hidden = m !== 'seed'; s.querySelector('#p-pk').hidden = m !== 'pk'; }));
-    if (!v) return; const pin = await newPin(); if (!pin) return;
-    try { v.mode === 'seed' ? await Vault.importSeed(v.mn, pin) : await Vault.importKey(v.pk, pin); sel = 0; main(); } catch (e) { toast(e.message); }
+  const store = (pin, secret, name) => attempt(async () => { await Vault.addWallet(pin, secret, name); sel = 0; main(); });
+  $('#cw').onclick = async () => {
+    const name = $('#wn').value;
+    const w = await ask('Jumlah kata seed', '<div class="seg"><button type="button" class="active" data-w="12">12 kata</button><button type="button" data-w="24">24 kata</button></div><input id="words" type="hidden" value="12">', 'Lanjut', null, s => segs(s, 'data-w', 'words'));
+    if (!w) return; const pin = await getPin(); if (!pin) return;
+    pendingMnemonic = ethers.utils.entropyToMnemonic(ethers.utils.randomBytes(+w.words === 24 ? 32 : 16)); arm();
+    const ok = await ask('Seed phrase baru (belum disimpan)', seedGrid(pendingMnemonic) + '<p class="dim">Tulis berurutan di kertas. Siapa pun yang memiliki kata ini menguasai dana Anda.</p>', 'Saya Sudah Catat & Simpan', null, null, 'Batal / Tutup');
+    const mn = pendingMnemonic; pendingMnemonic = null; arm();
+    if (ok && mn) store(pin, { mnemonic: mn }, name); else toast('Dibatalkan, tidak ada yang disimpan');
+  };
+  const imp = async pk => {
+    const name = $('#wn').value;
+    const v = await ask(pk ? 'Impor Private Key' : 'Impor Seed Phrase', pk ? '<input id="x" type="password" autocomplete="off" placeholder="0x… (64 hex)">' : '<textarea id="x" placeholder="12 atau 24 kata, dipisah spasi" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>', 'Lanjut',
+      v => { try { pk ? Vault.checkKey(v.x) : Vault.checkMnemonic(v.x); return ''; } catch (e) { return e.message; } });
+    if (!v) return; const pin = await getPin(); if (pin) store(pin, pk ? { pk: v.x } : { mnemonic: v.x }, name);
+  };
+  $('#is').onclick = () => imp(false); $('#ik').onclick = () => imp(true);
+}
+async function attempt(fn) { try { return await fn(); } catch (e) { if (e.message === 'WIPED') boot(); toast(e.message === 'WIPED' ? '5x PIN salah: vault dihapus permanen' : e.message); } }
+const curWallet = () => Vault.wallets().find(w => w.id === Vault.walletId());
+const switchTo = (id, then) => withPin('PIN untuk ganti wallet', async pin => { await Vault.switchWallet(pin, id); sel = 0; then(); });
+async function showKey() {
+  const a = Vault.accounts()[sel];
+  withPin('PIN untuk melihat private key', async pin => {
+    const k = await Vault.privateKey(pin, sel);
+    ask('Private key: ' + a.name, `<div id="sec"><div class="warn">Siapa pun yang melihat ini bisa mengambil dana. Jangan difoto.</div><div class="qrcard"><div id="kq" class="qrbox"></div></div><code>${k}</code></div><p class="dim" id="cd"></p>`, 'Selesai', null, s => {
+      new QRCode(s.querySelector('#kq'), { text: k, width: 200, height: 200 });
+      const end = Date.now() + 30000, tick = () => { const left = Math.ceil((end - Date.now()) / 1000);
+        if (left <= 0 || !s.isConnected) { s.querySelector('#sec').remove(); s.querySelector('#cd').textContent = 'Private key disembunyikan.'; return clearInterval(t); }
+        s.querySelector('#cd').textContent = `Otomatis tersembunyi dalam ${left} detik`; };
+      const t = setInterval(tick, 500); tick();
+    }, 'Tutup');
+  });
+}
+function manageView() {
+  QRS.stop(); $('#nav').hidden = false;
+  const list = Vault.wallets();
+  root.innerHTML = `<h2>Kelola Dompet</h2><p class="dim">Ketuk dompet untuk menggunakannya.</p><div class="list">${list.map(w => `<button class="acct ${w.id === Vault.walletId() ? 'active' : ''}" data-id="${w.id}"><b>${esc(w.name)}</b><small>${w.hd ? 'Seed phrase' : 'Private key'}</small></button>`).join('')}</div>
+  <button class="big" id="mn">+ Tambah Wallet Baru</button><button class="big ghost" id="mr">Ubah Nama Wallet Aktif</button><button class="big danger" id="md">Hapus Wallet Aktif</button>`;
+  root.querySelectorAll('[data-id]').forEach(b => b.onclick = () => switchTo(b.dataset.id, manageView));
+  $('#mn').onclick = () => onboarding(true);
+  $('#mr').onclick = async () => { const v = await ask('Ubah nama wallet', `<input id="nm" maxlength="24" value="${esc(curWallet().name)}">`, 'Simpan', v => v.nm.trim() ? '' : 'Nama tidak boleh kosong');
+    if (v) withPin('PIN untuk menyimpan', async pin => { await Vault.renameWallet(pin, v.nm); manageView(); }); };
+  $('#md').onclick = async () => {
+    if (list.length < 2) return toast('Dompet terakhir tidak bisa dihapus');
+    if (await confirmDelete(`Wallet "${curWallet().name}" beserta kuncinya akan dihapus dari HP ini. Tanpa catatan seed/private key, dana tidak bisa dipulihkan.`))
+      withPin('PIN untuk menghapus wallet', async pin => { await Vault.deleteWallet(pin); sel = 0; manageView(); });
   };
 }
+const confirmDelete = text => ask('Konfirmasi hapus', `<div class="warn">${esc(text)}</div>`, 'Ya, hapus', null, s => s.querySelector('[data-ok]').className = 'danger');
 function segs(s, attr, hid, cb) {
   s.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
     s.querySelectorAll('.seg button').forEach(x => x.classList.toggle('active', x === b));
@@ -99,7 +132,7 @@ function segs(s, attr, hid, cb) {
 function main() { $('#nav').hidden = false; $('#lock').hidden = false; go('vault'); arm(); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
 function go(t) {
-  tab = t; QRS.stop();                                  // kamera selalu dihentikan saat pindah tab
+  tab = t; QRS.stop(); modeBadge();                                  // kamera selalu dihentikan saat pindah tab
   document.querySelectorAll('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   ({ vault: vaultView, scan: scanView, settings: settingsView })[t]();
 }
@@ -110,11 +143,13 @@ const NETS = [[97453, 'Sidra Chain', 'SDA', '#1f7a5a'], [1, 'Ethereum', 'ETH', '
 const icon = n => `<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="${n[3]}"/><text x="19" y="23" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${n[2]}</text></svg>`;
 function vaultView() {
   const a = Vault.accounts(); if (sel >= a.length) sel = 0; const cur = a[sel];
-  root.innerHTML = `<h2>Vault <span class="chip ${Vault.hidden() ? 'hid' : 'okc'}">Mode: ${Vault.hidden() ? 'Hidden Vault' : 'Dompet Utama'}</span></h2>
+  root.innerHTML = `<h2>Vault</h2><label class="dim">Ganti Wallet<select id="ws">${Vault.wallets().map(w => `<option value="${w.id}" ${w.id === Vault.walletId() ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+  <div class="row"><button class="ghost sm" id="nw">+ Tambah Wallet Baru</button><button class="ghost sm" id="mg">Kelola Dompet</button></div><p class="dim">Pilih akun yang ingin dipakai:</p>
   <div class="list">${a.map((x, i) => `<button class="acct ${i === sel ? 'active' : ''}" data-i="${i}"><b>${esc(x.name)}</b><code>${x.address}</code></button>`).join('')}</div>
-  <div class="row"><button class="ghost sm" id="rn">Ganti nama akun</button>${Vault.isHD() ? '<button class="ghost sm" id="add">+ Tambah Akun Baru</button>' : ''}</div>
+  <div class="row"><button class="ghost sm" id="rn">Edit Nama</button>${Vault.isHD() ? '<button class="ghost sm" id="add">+ Akun</button><button class="ghost sm" id="del">Hapus Akun</button>' : ''}</div>
+  <button class="wide ghost" id="pk">Lihat Private Key Akun Ini</button>
   <div class="card qrcard"><div class="seg"><button id="q0">MetaMask QR</button><button id="q2">Alamat 0x</button><button id="q1">Sidra JSON</button></div><div class="dim" id="hint"></div><div id="qr"></div>${addrHtml(cur.address)}
-</div><h3 class="nh">Jaringan</h3><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
+</div><h3 class="nh">Jaringan</h3><p class="dim">Alamat Anda sama di semua jaringan ini. Ketuk untuk melihat Chain ID dan QR terima.</p><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
   const q = m => { [0, 1, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
     $('#hint').textContent = ['Pilih MetaMask QR untuk menautkan ke aplikasi MetaMask/Rabby lewat kamera. Di aplikasi: Connect Hardware Wallet > QR-based.',
       'Pilih Sidra JSON agar aplikasi SidraWallet bisa memantau saldo (hanya lihat, tanpa kunci rahasia).',
@@ -128,6 +163,13 @@ function vaultView() {
   root.querySelectorAll('.acct').forEach(b => b.onclick = () => { sel = +b.dataset.i; vaultView(); });
   $('#rn').onclick = async () => { const v = await ask('Ganti nama akun', `<input id="nm" maxlength="24" value="${esc(cur.name)}" placeholder="mis. Tabungan Utama">`, 'Simpan', v => v.nm.trim() ? '' : 'Nama tidak boleh kosong');
     if (v) withPin('PIN untuk menyimpan nama', async pin => { await Vault.rename(pin, sel, v.nm); vaultView(); }); };
+  $('#ws').onchange = e => { const id = e.target.value; e.target.value = Vault.walletId(); switchTo(id, vaultView); };
+  $('#nw').onclick = () => onboarding(true); $('#mg').onclick = manageView; $('#pk').onclick = showKey;
+  const del = $('#del'); if (del) del.onclick = async () => {
+    if (a.length < 2) return toast('Akun terakhir tidak bisa dihapus');
+    if (await confirmDelete(`Sembunyikan "${cur.name}" dari daftar? Pindahkan dananya dulu. Tombol + Akun akan memunculkannya kembali.`))
+      withPin('PIN untuk menghapus akun', async pin => { await Vault.deleteAccount(pin, sel); sel = 0; vaultView(); });
+  };
   const add = $('#add'); if (add) add.onclick = () => withPin('PIN untuk menambah akun', async pin => { await Vault.addAccount(pin); sel = Vault.accounts().length - 1; vaultView(); });
 }
 
@@ -141,7 +183,7 @@ function review(req) {
   const a = Vault.accounts();
   if (req.ur && (!Vault.isHD() || req.fp !== Vault.pub().fp.slice(2))) { toast('Permintaan ini untuk dompet lain'); return scanView(); }
   if (req.ur && req.kind === 'tx' && req.chainId !== req.tx.chainId) { toast('Chain ID tidak konsisten'); return scanView(); }
-  const idx = req.ur ? (req.index < a.length ? req.index : -1) : req.from ? a.findIndex(x => x.address.toLowerCase() === req.from.toLowerCase()) : sel;
+  const idx = req.ur ? a.findIndex(x => x.i === req.index) : req.from ? a.findIndex(x => x.address.toLowerCase() === req.from.toLowerCase()) : sel;
   if (idx < 0) { toast('Alamat pengirim tidak ada di vault yang sedang terbuka'); return scanView(); }
   const kv = (k, v) => `<div class="kv"><b>${k}</b>${v}</div>`, mono = v => `<code>${esc(v)}</code>`;
   let html = `<h2>${req.kind === 'tx' ? 'Verifikasi transaksi' : 'Verifikasi pesan'}</h2>`, danger = [];
@@ -176,7 +218,7 @@ function settingsView() {
     + item('s2', 'Lihat & Verifikasi Frasa', 'Cek ulang catatan kata pemulihan Anda')
     + item('s3', 'Buka Hidden Vault', 'Masuk ke dompet rahasia dengan kata tambahan')
     + (Vault.hidden() ? item('s3b', 'Kembali ke Dompet Utama', 'Keluar dari dompet rahasia') : '')
-    + item('s5', 'Tambah / Pulihkan Dompet', 'Buat dompet baru atau masukkan dompet lama')
+    + item('s5', 'Kelola Dompet', 'Tambah, ganti, ubah nama, atau hapus dompet') + item('s7', 'Lihat Private Key Akun Ini', 'Tampil 30 detik untuk akun yang sedang dipilih')
     + item('s6', 'Riwayat Tanda Tangan', 'Daftar transaksi Dompet Utama yang pernah ditandatangani')
     + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger');
   $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString('id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
@@ -199,7 +241,7 @@ function settingsView() {
     if (v) withPin('PIN untuk membuka hidden vault', async pin => { await Vault.unlock(pin, v.pp); sel = 0; go('vault'); toast('Hidden vault aktif'); });
   };
   const b = $('#s3b'); if (b) b.onclick = () => withPin('PIN untuk dompet utama', async pin => { await Vault.unlock(pin, ''); sel = 0; go('vault'); });
-  $('#s5').onclick = () => withPin('PIN dompet saat ini', async pin => { await Vault.reveal(pin); onboarding(true); });
+  $('#s5').onclick = manageView; $('#s7').onclick = showKey;
   $('#s4').onclick = async () => { const v = await ask('Hapus semua data?', '<p class="dim">Seed & kunci terhapus permanen. Pastikan Anda sudah punya backup.</p>', 'Hapus'); if (v) { Vault.wipe(); boot(); } };
 }
 boot();
