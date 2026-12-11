@@ -9,7 +9,7 @@ function ask(title, body, ok = 'Lanjut', validate, mount, cancel = 'Batal') {
   return new Promise(res => {
     const m = $('#modal'); m.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
     const s = m.firstChild, close = () => { m.hidden = true; m.innerHTML = ''; };
-    mount && mount(s); numpad(s); const f = s.querySelector('input:not([type=hidden]),textarea'); if (f) { f.classList.add('dpad-focus'); f.focus(); }
+    mount && mount(s); numpad(s); const f = s.querySelector('input:not([type=hidden]),textarea'); if (f) f.focus();
     s.querySelector('[data-x]').onclick = () => { close(); res(null); };
     s.querySelector('[data-ok]').onclick = () => {
       const v = {}; s.querySelectorAll('input,textarea').forEach(e => v[e.id] = e.type === 'checkbox' ? e.checked : e.value);
@@ -35,13 +35,12 @@ const addrHtml = a => `<code><mark>${a.slice(0, 8)}</mark>${a.slice(8, -6)}<mark
 
 // ---------- status, kunci, auto-lock ----------
 function modeBadge() { const m = $('#mode'); m.hidden = Vault.locked(); if (!m.hidden) { m.textContent = Vault.hidden() ? 'HIDDEN VAULT' : 'DOMPET UTAMA'; m.className = 'tag ' + (Vault.hidden() ? 'hid' : 'okc'); } }
-function netBadge() { const b = $('#badge'), on = navigator.onLine;
+function netBadge() { ledUpdate(); const b = $('#badge'), on = navigator.onLine;
   b.className = 'tag ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'ONLINE: matikan internet' : '100% AIR-GAPPED OFFLINE'; }
 addEventListener('online', netBadge); addEventListener('offline', netBadge);
 function arm() { clearTimeout(idle); if (!Vault.locked()) idle = setTimeout(lock, pendingMnemonic ? 600000 : 120000); }   // 2 menit idle, 10 menit saat mencatat seed
 ['touchstart', 'click', 'keydown', 'input'].forEach(e => addEventListener(e, arm, true));
 function lock() { clearTimeout(idle); Vault.lock(); pendingMnemonic = null; $('#modal').innerHTML = ''; QRS.stop(); boot(); }
-$('#lock').onclick = lock;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (!Vault.locked() && Date.now() - hiddenAt > 30000) lock();
@@ -49,7 +48,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- boot / unlock / onboarding ----------
 function boot() {
-  netBadge(); modeBadge(); $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
+  netBadge(); modeBadge(); $('#modal').hidden = true; QRS.stop();
   if (!Vault.exists()) return onboarding(false);
   root.innerHTML = `<h2>Vault terkunci</h2><div class="card">${pinField}
     <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="text" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
@@ -130,7 +129,7 @@ function segs(s, attr, hid, cb) {
 }
 
 // ---------- navigasi ----------
-function main() { $('#lock').hidden = false; go('vault'); arm(); }
+function main() { go('vault'); arm(); }
 function go(t) {
   pageBack = null;
   tab = t; QRS.stop(); modeBadge();                                  // kamera selalu dihentikan saat pindah tab
@@ -274,7 +273,7 @@ function move(dir, scroll) {
   next.classList.add('dpad-focus'); next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function side(dir) {
-  if ($('#modal').hidden && !pageBack && $('#main #q0')) return $(dir < 0 ? '#q0' : '#q2').click();
+  if ($('#modal').hidden && !pageBack && $('#main #q0')) { $(dir < 0 ? '#q0' : '#q2').click(); return $('#qr').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   move(dir);
 }
 function open_(view) {
@@ -284,6 +283,8 @@ function open_(view) {
 }
 const keys = {
   up: () => move(-1, true), down: () => move(1, true), left: () => side(-1), right: () => side(1),
+  lock() { if (Vault.locked()) return toast('Sudah terkunci'); lock(); },
+  power: powerBtn,
   vault: () => open_('vault'), settings: () => open_('settings'),
   back() {
     if (!$('#modal').hidden) return $('#modal [data-x]').click();
@@ -312,7 +313,7 @@ const keys = {
 };
 document.querySelectorAll('#keypad [data-k]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); navigator.vibrate?.(25); });
-  b.onclick = () => keys[b.dataset.k]();
+  b.onclick = () => { if (power !== 'on' && b.dataset.k !== 'power') return; keys[b.dataset.k](); };
 });
 // Enter di keyboard: pindah ke kolom kosong berikutnya, atau tekan tombol konfirmasi
 $('#modal').addEventListener('keydown', e => {
@@ -352,8 +353,35 @@ function numpad(box) {
     render();
   });
   pins[0].addEventListener('input', () => { active = 0; render(); });
-  render(); highlight(pad.firstChild);
+  render();
 }
 // Saat keyboard huruf muncul, bawa kolom yang diketik ke tengah layar OLED
 addEventListener('focusin', e => { if (e.target.matches('input, textarea')) setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 300); });
-boot();
+// ---------- daya, LED, dan sorotan sentuhan ----------
+let power = 'off', offAt = 0;
+function ledUpdate() { $('#led').className = power === 'off' ? '' : power === 'on' && navigator.onLine ? 'alert' : 'on'; }
+function screens(off, bootOn) { $('#screen-off').style.display = off ? 'flex' : 'none'; $('#boot-screen').style.display = bootOn ? 'flex' : 'none'; }
+function powerBtn() {
+  if (power === 'booting') return;
+  if (power === 'off') {
+    if (offAt && Date.now() - offAt < 2500) {                    // POWER dua kali: keluar aplikasi
+      $('#off-hint').textContent = 'Menutup perangkat...';
+      try { navigator.app?.exitApp?.(); } catch (e) {}
+      window.close(); offAt = 0;
+      return void setTimeout(() => $('#off-hint').textContent = 'Tekan tombol ⏻ POWER untuk menyalakan', 2500);
+    }
+    power = 'booting'; ledUpdate(); screens(false, true);
+    const bar = $('#boot-screen .bar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+    return void setTimeout(() => { power = 'on'; screens(false, false); ledUpdate(); boot(); }, 1600);
+  }
+  clearTimeout(idle); Vault.lock(); pendingMnemonic = null; QRS.stop();
+  $('#modal').innerHTML = ''; $('#modal').hidden = true; root.innerHTML = '';
+  power = 'off'; offAt = Date.now(); ledUpdate(); screens(true, false);
+}
+// Sentuhan memindahkan sorotan, sehingga tidak ada sorotan ganda
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest && e.target.closest('#oled-screen button, #oled-screen summary, #oled-screen select, #oled-screen input:not([type=hidden]), #oled-screen textarea');
+  if (!el) return;
+  document.querySelectorAll('.dpad-focus').forEach(x => x.classList.remove('dpad-focus')); el.classList.add('dpad-focus');
+}, true);
+ledUpdate();
