@@ -36,9 +36,9 @@ jobs:
           set -e
           V=app/src/main/assets/vendor
           mkdir -p "$V"
-          curl -fL --retry 3 -o "$V/ethers.umd.min.js" "https://jsdelivr.net"
-          curl -fL --retry 3 -o "$V/qrcode.min.js" "https://jsdelivr.net"
-          curl -fL --retry 3 -o "$V/html5-qrcode.min.js" "https://jsdelivr.net"
+          curl -fL --connect-timeout 15 --retry 3 -o "$V/ethers.umd.min.js" "https://jsdelivr.net"
+          curl -fL --connect-timeout 15 --retry 3 -o "$V/qrcode.min.js" "https://jsdelivr.net"
+          curl -fL --connect-timeout 15 --retry 3 -o "$V/html5-qrcode.min.js" "https://jsdelivr.net"
           for f in ethers.umd.min.js qrcode.min.js html5-qrcode.min.js; do
             test -s "$V/$f" || { echo "::error::$f gagal diunduh atau berukuran 0 byte"; exit 1; }
             grep -q "vendor/$f" app/src/main/assets/index.html || { echo "::error::index.html tidak memuat vendor/$f"; exit 1; }
