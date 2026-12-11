@@ -37,7 +37,7 @@ const addrHtml = a => `<code><mark>${a.slice(0, 8)}</mark>${a.slice(8, -6)}<mark
 // ---------- status, kunci, auto-lock ----------
 function modeBadge() { const m = $('#mode'); m.hidden = Vault.locked(); if (!m.hidden) { m.textContent = Vault.hidden() ? 'HIDDEN VAULT' : 'DOMPET UTAMA'; m.className = 'tag ' + (Vault.hidden() ? 'hid' : 'okc'); } }
 function netBadge() { const b = $('#badge'), on = navigator.onLine;
-  b.className = 'tag ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'ONLINE: matikan internet' : 'AIR-GAPPED'; }
+  b.className = 'tag ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'ONLINE: matikan internet' : '100% AIR-GAPPED OFFLINE'; }
 addEventListener('online', netBadge); addEventListener('offline', netBadge);
 function arm() { clearTimeout(idle); if (!Vault.locked()) idle = setTimeout(lock, pendingMnemonic ? 600000 : 120000); }   // 2 menit idle, 10 menit saat mencatat seed
 ['touchstart', 'click', 'keydown', 'input'].forEach(e => addEventListener(e, arm, true));
@@ -257,3 +257,57 @@ function settingsView() {
   $('#s4').onclick = async () => { const v = await ask('Hapus semua data?', '<p class="dim">Seed & kunci terhapus permanen. Pastikan Anda sudah punya backup.</p>', 'Hapus'); if (v) { Vault.wipe(); boot(); } };
 }
 boot();
+
+// ---------- tombol perangkat keras ----------
+let prevTab = 'vault';
+const shown = e => !!e && e.getClientRects().length > 0;
+const scope = () => $('#modal').hidden ? $('#main') : $('#modal .sheet');
+function move(dir, scroll) {
+  const box = scope(), items = [...box.querySelectorAll('button, summary, input:not([type=hidden]), textarea')].filter(shown);
+  const at = items.findIndex(e => e.classList.contains('kfocus'));
+  const next = items[at < 0 ? (dir > 0 ? 0 : items.length - 1) : at + dir];
+  const view = box.getBoundingClientRect(), r = next && next.getBoundingClientRect();
+  // Gulir dulu bila item berikutnya masih jauh, agar detail transaksi tidak terlompati
+  if (scroll && (!r || r.top > view.bottom + 40 || r.bottom < view.top - 40)) return box.scrollBy({ top: dir * view.height * 0.5, behavior: 'smooth' });
+  if (!next) return;
+  items.forEach(e => e.classList.remove('kfocus'));
+  next.classList.add('kfocus'); next.scrollIntoView({ block: 'nearest' });
+}
+function side(dir) {
+  const topLevel = $('#modal').hidden && !$('#nav').hidden && !$('#main .back') && $('#main #q0, #main #go, #main #s1');
+  if (!topLevel) return move(dir);
+  const pages = ['q0', 'q2', 'scan', 'settings'];
+  const now = tab === 'vault' ? ($('#q2').classList.contains('active') ? 1 : 0) : pages.indexOf(tab);
+  const to = pages[now + dir]; if (!to) return;
+  const t = to[0] === 'q' ? 'vault' : to;
+  if (t !== tab) { prevTab = tab; go(t); }
+  if (t === 'vault') $('#' + to).click();
+}
+const keys = {
+  up: () => move(-1, true), down: () => move(1, true), left: () => side(-1), right: () => side(1),
+  back() {
+    const el = $('#modal').hidden ? $('#main .back, #main #cn, #main #dn') : $('#modal [data-x]');
+    if (el) return el.click();
+    if (!$('#nav').hidden && tab !== 'vault') { const t = prevTab === tab ? 'vault' : prevTab; prevTab = 'vault'; go(t); }
+  },
+  ok() {
+    const box = scope(), pick = box.querySelector('.kfocus');
+    // Tanpa sorotan, OK menjalankan aksi utama layar. Tanda tangan tetap meminta PIN.
+    const el = shown(pick) ? pick : $('#modal').hidden ? $('#main #sg, #main #dn, #main #un, #main #go:not([hidden])') : $('#modal [data-ok]');
+    if (!el) return toast('Pilih item dengan ▲ ▼');
+    if (el.matches('input, textarea')) { const main = $('#modal [data-ok], #main #un'); return main && el.value ? main.click() : el.focus(); }
+    el.click();
+  },
+  scan() {
+    if (Vault.locked()) return toast('Buka kunci dulu');
+    if (!$('#modal').hidden) return toast('Tutup dialog dulu (BACK)');
+    const start = $('#main #go');
+    if (start && start.hidden) return scanView();          // kamera menyala atau sedang dibuka
+    if (tab !== 'scan') prevTab = tab;
+    go('scan'); $('#go').click();
+  }
+};
+document.querySelectorAll('#keypad [data-k]').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); navigator.vibrate?.(25); });
+  b.onclick = () => keys[b.dataset.k]();
+});
