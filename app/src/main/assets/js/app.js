@@ -9,7 +9,7 @@ function ask(title, body, ok = 'Lanjut', validate, mount, cancel = 'Batal') {
   return new Promise(res => {
     const m = $('#modal'); m.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
     const s = m.firstChild, close = () => { m.hidden = true; m.innerHTML = ''; };
-    mount && mount(s); const f = s.querySelector('input:not([type=hidden]),textarea'); if (f) { f.classList.add('dpad-focus'); f.focus(); }
+    mount && mount(s); numpad(s); const f = s.querySelector('input:not([type=hidden]),textarea'); if (f) { f.classList.add('dpad-focus'); f.focus(); }
     s.querySelector('[data-x]').onclick = () => { close(); res(null); };
     s.querySelector('[data-ok]').onclick = () => {
       const v = {}; s.querySelectorAll('input,textarea').forEach(e => v[e.id] = e.type === 'checkbox' ? e.checked : e.value);
@@ -19,10 +19,10 @@ function ask(title, body, ok = 'Lanjut', validate, mount, cancel = 'Batal') {
   });
 }
 const pinOk = v => /^\d{6}$/.test(v.pin) ? '' : 'PIN harus 6 digit angka';
-const pinField = '<input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN 6 digit">';
+const pinField = '<input id="pin" type="hidden" readonly data-pin="PIN 6 digit">';
 async function askPin(title) { const v = await ask(title, pinField, 'Lanjut', pinOk); return v && v.pin; }
 async function newPin() {
-  const v = await ask('Buat PIN 6 digit', '<input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN baru"><input id="pin2" type="password" inputmode="numeric" maxlength="6" placeholder="Ulangi PIN">', 'Simpan',
+  const v = await ask('Buat PIN 6 digit', '<input id="pin" type="hidden" readonly data-pin="PIN baru"><input id="pin2" type="hidden" readonly data-pin="Ulangi PIN">', 'Simpan',
     v => pinOk(v) || (v.pin !== v.pin2 ? 'PIN tidak sama' : ''));
   return v && v.pin;
 }
@@ -52,14 +52,14 @@ function boot() {
   netBadge(); modeBadge(); $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
   if (!Vault.exists()) return onboarding(false);
   root.innerHTML = `<h2>Vault terkunci</h2><div class="card">${pinField}
-    <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="password" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
+    <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="text" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
     <button class="big" id="un">Buka vault</button><div class="err" id="e"></div></div>`;
   const go = async () => {
     try { await Vault.unlock($('#pin').value, $('#pp').value); }
-    catch (e) { if (e.message === 'WIPED') return boot(); $('#e').textContent = /^\d{6}$/.test($('#pin').value) ? e.message : 'PIN harus 6 digit angka'; $('#pin').value = ''; return; }
+    catch (e) { if (e.message === 'WIPED') return boot(); $('#e').textContent = /^\d{6}$/.test($('#pin').value) ? e.message : 'PIN harus 6 digit angka'; $('#pin').value = ''; $('#pin').dispatchEvent(new Event('input')); return; }
     sel = 0; main();
   };
-  $('#pin').classList.add('dpad-focus'); $('#pin').focus();
+  numpad(root);
   $('#un').onclick = go; $('#pin').onkeydown = e => e.key === 'Enter' && go();
 }
 function onboarding(cancelable) {
@@ -248,14 +248,13 @@ function settingsView() {
   });
   $('#s3').onclick = async () => {
     if (!Vault.isHD()) return toast('Hanya untuk vault berbasis seed phrase');
-    const v = await ask('Passphrase (kata ke-25)', PP_GUIDE + '<input id="pp" type="password" autocomplete="off" autocapitalize="none" placeholder="Kata tambahan"><p class="dim">Jika lupa kata ini, dompet rahasia tidak dapat dipulihkan.</p>', 'Buka', v => v.pp ? '' : 'Isi kata tambahan, atau tekan Batal untuk tetap di dompet saat ini');
+    const v = await ask('Passphrase (kata ke-25)', PP_GUIDE + '<input id="pp" type="text" autocomplete="off" autocapitalize="none" placeholder="Kata tambahan"><p class="dim">Jika lupa kata ini, dompet rahasia tidak dapat dipulihkan.</p>', 'Buka', v => v.pp ? '' : 'Isi kata tambahan, atau tekan Batal untuk tetap di dompet saat ini');
     if (v) withPin('PIN untuk membuka hidden vault', async pin => { await Vault.unlock(pin, v.pp); sel = 0; go('vault'); toast('Hidden vault aktif'); });
   };
   const b = $('#s3b'); if (b) b.onclick = () => withPin('PIN untuk dompet utama', async pin => { await Vault.unlock(pin, ''); sel = 0; go('vault'); });
   $('#s5').onclick = manageView; $('#s7').onclick = showKey;
   $('#s4').onclick = async () => { const v = await ask('Hapus semua data?', '<p class="dim">Seed & kunci terhapus permanen. Pastikan Anda sudah punya backup.</p>', 'Hapus'); if (v) { Vault.wipe(); boot(); } };
 }
-boot();
 
 // ---------- tombol perangkat keras ----------
 const shown = e => !!e && e.getClientRects().length > 0 && !(e.closest('details:not([open])') && !e.matches('summary'));
@@ -264,7 +263,8 @@ const isField = e => !!e && e.matches('input, textarea');
 function move(dir, scroll) {
   const box = scope(), items = [...box.querySelectorAll('button, summary, select, input:not([type=hidden]), textarea')].filter(e => shown(e) && !e.disabled);
   const at = items.findIndex(e => e.classList.contains('dpad-focus'));
-  const next = items[at < 0 ? (dir > 0 ? 0 : items.length - 1) : at + dir];
+  const step = scroll && items[at] && items[at].matches('.numkey') ? 3 * dir : dir;
+  const next = items[at < 0 ? (dir > 0 ? 0 : items.length - 1) : at + step];
   const view = box.getBoundingClientRect(), r = next && next.getBoundingClientRect();
   // Gulir dulu bila item berikutnya masih jauh, agar detail transaksi tidak terlompati
   if (scroll && (!r || r.top > view.bottom + 40 || r.bottom < view.top - 40)) return box.scrollBy({ top: dir * view.height * 0.5, behavior: 'smooth' });
@@ -293,9 +293,14 @@ const keys = {
     if (!Vault.locked() && tab !== 'vault') go('vault');
   },
   ok() {
-    const pick = scope().querySelector('.dpad-focus');
+    const box = scope(), typing = document.activeElement;
+    const confirm = $('#modal').hidden ? $('#main #un') : $('#modal [data-ok]');
+    // Sedang mengetik: tutup keyboard, sorot tombol konfirmasi (tekan sekali lagi untuk menjalankan)
+    if (isField(typing) && box.contains(typing) && typing.value) { typing.blur(); if (confirm) highlight(confirm); return; }
+    const pick = box.querySelector('.dpad-focus');
+    if (pinsFull(box) && !(shown(pick) && pick.matches('summary, input, textarea, [data-x]'))) return confirm.click();
     if (!shown(pick)) return move(1);
-    if (isField(pick)) { pick.blur(); return pick.focus(); }     // memunculkan keyboard
+    if (isField(pick)) { pick.blur(); return pick.focus(); }
     if (pick.matches('select')) return pick.showPicker ? pick.showPicker() : pick.focus();
     pick.click();
   },
@@ -315,3 +320,40 @@ $('#modal').addEventListener('keydown', e => {
   const empty = [...$('#modal').querySelectorAll('input:not([type=hidden])')].find(i => !i.value);
   empty ? empty.focus() : $('#modal [data-ok]').click();
 });
+// ---------- numpad PIN (keyboard Android tidak pernah muncul) ----------
+function highlight(el) {
+  document.querySelectorAll('.dpad-focus').forEach(e => e.classList.remove('dpad-focus'));
+  el.classList.add('dpad-focus'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const pinsFull = box => { const p = [...box.querySelectorAll('input[data-pin]')]; return p.length > 0 && p.every(i => i.value.length === 6); };
+function numpad(box) {
+  const pins = [...box.querySelectorAll('input[data-pin]')]; if (!pins.length) return;
+  let active = 0;
+  const rows = pins.map((p, n) => {
+    const row = document.createElement('div'); row.className = 'pinrow'; p.after(row);
+    row.onclick = () => { active = n; p.value = ''; render(); };
+    return row;
+  });
+  const render = () => rows.forEach((row, n) => {
+    row.classList.toggle('on', n === active);
+    row.innerHTML = `<small>${pins[n].dataset.pin}</small><div>${[0, 1, 2, 3, 4, 5].map(i => `<i>${i < pins[n].value.length ? '•' : ''}</i>`).join('')}</div>`;
+  });
+  const pad = document.createElement('div'); pad.className = 'numpad';
+  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫ Hapus', '0', '✓ OK'].map(k => `<button type="button" class="ghost numkey">${k}</button>`).join('');
+  rows[rows.length - 1].after(pad);
+  pad.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const k = b.textContent, p = pins[active];
+    if (k[0] === '✓') {
+      if (!pinsFull(box)) return toast('PIN belum 6 digit');
+      return (box.querySelector('[data-ok]') || box.querySelector('#un')).click();
+    }
+    if (k[0] === '⌫') { if (!p.value && active) active--; pins[active].value = pins[active].value.slice(0, -1); }
+    else if (p.value.length < 6) { p.value += k; if (p.value.length === 6 && active < pins.length - 1) active++; }
+    render();
+  });
+  pins[0].addEventListener('input', () => { active = 0; render(); });
+  render(); highlight(pad.firstChild);
+}
+// Saat keyboard huruf muncul, bawa kolom yang diketik ke tengah layar OLED
+addEventListener('focusin', e => { if (e.target.matches('input, textarea')) setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 300); });
+boot();
