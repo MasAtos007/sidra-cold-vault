@@ -28,7 +28,8 @@ const Vault = (() => {
     const r = root(p, pass), first = r.derivePath(path(0)).address;
     const n = Math.max(1, (p.counts || {})[first.toLowerCase()] || 1), accounts = [];
     for (let i = 0; i < n; i++) { const a = i ? r.derivePath(path(i)).address : first; accounts.push({ address: a, name: names[a.toLowerCase()] || `Vault ${i + 1}` }); }
-    return { pass: pass || '', accounts };
+    const k = r.derivePath("m/44'/60'/0'"); // hanya data publik
+    return { pass: pass || '', accounts, pub: { key: k.publicKey, chain: k.chainCode, fp: r.fingerprint, pfp: k.parentFingerprint } };
   }
   const save = async (p, pin) => localStorage.setItem(K, JSON.stringify({ blob: await enc(pin, p), hd: !p.pk }));
   function wipe() { localStorage.clear(); sessionStorage.clear(); S = null; }
@@ -55,7 +56,7 @@ const Vault = (() => {
   }
   return {
     exists: () => !!meta(), isHD: () => !!(meta() || {}).hd, wipe, checkMnemonic, checkKey,
-    locked: () => !S, hidden: () => !!S && !!S.pass, accounts: () => S.accounts, lock: () => { S = null; },
+    locked: () => !S, pub: () => S.pub, hidden: () => !!S && !!S.pass, accounts: () => S.accounts, lock: () => { S = null; },
     async unlock(pin, pass) { const p = await open(pin); S = build(p, pass); },
     async create(words, pin) {
       const mn = E.entropyToMnemonic(E.randomBytes(words === 24 ? 32 : 16)), p = { mnemonic: mn, names: {}, counts: {} };
