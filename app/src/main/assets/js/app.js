@@ -7,8 +7,9 @@ const PP_GUIDE = `<div class="guide"><b>Panduan kata ke-13 / ke-25</b><ul><li>Cu
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, 3500); }
 function ask(title, body, ok = 'Lanjut', validate, mount, cancel = 'Batal') {
   return new Promise(res => {
-    const m = $('#modal'); m.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
+    const m = $('#modal'); m.innerHTML = `<div class="sheet">${tab === 'settings' && !Vault.locked() ? '<button class="back" data-back>← Kembali</button>' : ''}<h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
     const s = m.firstChild, close = () => { m.hidden = true; m.innerHTML = ''; };
+    const back = s.querySelector('[data-back]'); if (back) back.onclick = () => { close(); res(null); };
     mount && mount(s); const f = s.querySelector('input:not([type=hidden]),textarea'); f && f.focus();
     s.querySelector('[data-x]').onclick = () => { close(); res(null); };
     s.querySelector('[data-ok]').onclick = () => {
@@ -34,9 +35,9 @@ const seedGrid = t => `<div class="seed">${t.split(' ').map((w, i) => `<span>${i
 const addrHtml = a => `<code><mark>${a.slice(0, 8)}</mark>${a.slice(8, -6)}<mark>${a.slice(-6)}</mark></code>`;
 
 // ---------- status, kunci, auto-lock ----------
-function modeBadge() { const m = $('#mode'); m.hidden = Vault.locked(); if (!m.hidden) { m.textContent = Vault.hidden() ? 'Hidden Vault' : 'Dompet Utama'; m.className = 'chip ' + (Vault.hidden() ? 'hid' : 'okc'); } }
+function modeBadge() { const m = $('#mode'); m.hidden = Vault.locked(); if (!m.hidden) { m.textContent = Vault.hidden() ? 'HIDDEN VAULT' : 'DOMPET UTAMA'; m.className = 'tag ' + (Vault.hidden() ? 'hid' : 'okc'); } }
 function netBadge() { const b = $('#badge'), on = navigator.onLine;
-  b.className = 'badge ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'JARINGAN AKTIF: matikan WiFi & data seluler' : '100% AIR-GAPPED OFFLINE VAULT'; }
+  b.className = 'tag ' + (on ? 'bad' : 'ok'); b.textContent = on ? 'ONLINE: matikan internet' : 'AIR-GAPPED'; }
 addEventListener('online', netBadge); addEventListener('offline', netBadge);
 function arm() { clearTimeout(idle); if (!Vault.locked()) idle = setTimeout(lock, pendingMnemonic ? 600000 : 120000); }   // 2 menit idle, 10 menit saat mencatat seed
 ['touchstart', 'click', 'keydown', 'input'].forEach(e => addEventListener(e, arm, true));
@@ -63,8 +64,8 @@ function boot() {
 }
 function onboarding(cancelable) {
   $('#nav').hidden = !cancelable; QRS.stop();
-  root.innerHTML = `<h2>${cancelable ? 'Tambah Wallet Baru' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet yang sudah ada tetap aman, tidak ditimpa.' : 'Penandatangan transaksi offline.'}</p>
-  <input id="wn" maxlength="24" placeholder="Nama dompet (opsional)"><button class="big" id="cw">Buat Seed Baru</button><button class="big ghost" id="is">Impor Seed Phrase</button><button class="big ghost" id="ik">Impor Private Key</button>${cancelable ? '<button class="big ghost" id="bk">Batal</button>' : ''}`;
+  root.innerHTML = `${cancelable ? '<button class="back" id="bk">← Kembali</button>' : ''}<h2>${cancelable ? 'Tambah Wallet Baru' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet yang sudah ada tetap aman, tidak ditimpa.' : 'Penandatangan transaksi offline.'}</p>
+  <input id="wn" maxlength="24" placeholder="Nama dompet (opsional)"><button class="big" id="cw">Buat Seed Baru</button><button class="big ghost" id="is">Impor Seed Phrase</button><button class="big ghost" id="ik">Impor Private Key</button>`;
   if (cancelable) $('#bk').onclick = manageView;
   const getPin = async () => {
     if (!Vault.exists()) return newPin();
@@ -108,10 +109,10 @@ async function showKey() {
 function manageView() {
   QRS.stop(); $('#nav').hidden = false;
   const list = Vault.wallets();
-  root.innerHTML = `<h2>Kelola Dompet</h2><p class="dim">Ketuk dompet untuk menggunakannya.</p><div class="list">${list.map(w => `<button class="acct ${w.id === Vault.walletId() ? 'active' : ''}" data-id="${w.id}"><b>${esc(w.name)}</b><small>${w.hd ? 'Seed phrase' : 'Private key'}</small></button>`).join('')}</div>
+  root.innerHTML = `<button class="back" id="mb">← Kembali</button><h2>Kelola Dompet</h2><p class="dim">Ketuk dompet untuk menggunakannya.</p><div class="list">${list.map(w => `<button class="acct ${w.id === Vault.walletId() ? 'active' : ''}" data-id="${w.id}"><b>${esc(w.name)}</b><small>${w.hd ? 'Seed phrase' : 'Private key'}</small></button>`).join('')}</div>
   <button class="big" id="mn">+ Tambah Wallet Baru</button><button class="big ghost" id="mr">Ubah Nama Wallet Aktif</button><button class="big danger" id="md">Hapus Wallet Aktif</button>`;
   root.querySelectorAll('[data-id]').forEach(b => b.onclick = () => switchTo(b.dataset.id, manageView));
-  $('#mn').onclick = () => onboarding(true);
+  $('#mn').onclick = () => onboarding(true); $('#mb').onclick = () => go(tab);
   $('#mr').onclick = async () => { const v = await ask('Ubah nama wallet', `<input id="nm" maxlength="24" value="${esc(curWallet().name)}">`, 'Simpan', v => v.nm.trim() ? '' : 'Nama tidak boleh kosong');
     if (v) withPin('PIN untuk menyimpan', async pin => { await Vault.renameWallet(pin, v.nm); manageView(); }); };
   $('#md').onclick = async () => {
@@ -148,15 +149,17 @@ function vaultView() {
   <div class="list">${a.map((x, i) => `<button class="acct ${i === sel ? 'active' : ''}" data-i="${i}"><b>${esc(x.name)}</b><code>${x.address}</code></button>`).join('')}</div>
   <div class="row"><button class="ghost sm" id="rn">Edit Nama</button>${Vault.isHD() ? '<button class="ghost sm" id="add">+ Akun</button><button class="ghost sm" id="del">Hapus Akun</button>' : ''}</div>
   <button class="wide ghost" id="pk">Lihat Private Key Akun Ini</button>
-  <div class="card qrcard"><div class="seg"><button id="q0">MetaMask QR</button><button id="q2">Alamat 0x</button><button id="q1">Sidra JSON</button></div><div class="dim" id="hint"></div><div id="qr"></div>${addrHtml(cur.address)}
+  <div class="card qrcard"><div class="seg"><button id="q0">MetaMask QR</button><button id="q2">Address 0x</button></div><div class="dim" id="hint"></div><div id="qr"></div><div class="addr">${addrHtml(cur.address)}<button class="ghost sm" id="cp">Salin</button></div>
 </div><h3 class="nh">Jaringan</h3><p class="dim">Alamat Anda sama di semua jaringan ini. Ketuk untuk melihat Chain ID dan QR terima.</p><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
-  const q = m => { [0, 1, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
-    $('#hint').textContent = ['Pilih MetaMask QR untuk menautkan ke aplikasi MetaMask/Rabby lewat kamera. Di aplikasi: Connect Hardware Wallet > QR-based.',
-      'Pilih Sidra JSON agar aplikasi SidraWallet bisa memantau saldo (hanya lihat, tanpa kunci rahasia).',
-      'Pilih Alamat 0x untuk menerima kiriman koin. Pengirim cukup memindai QR ini.'][m];
-    if (m === 0) { if (!Vault.isHD()) { $('#qr').textContent = 'Butuh vault seed phrase'; return QRS.stop(); } try { QRS.pairing($('#qr'), Vault.pub()); } catch (e) { QRS.stop(); $('#qr').textContent = 'QR pairing gagal: ' + e.message; } return; }
-    QRS.show($('#qr'), m === 1 ? JSON.stringify({ type: 'sidra-watch-only', chainId: 97453, address: cur.address, name: cur.name }) : cur.address); };
-  q(Vault.isHD() ? 0 : 2); [0, 1, 2].forEach(i => $('#q' + i).onclick = () => q(i));
+  const q = m => { [0, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
+    $('#hint').textContent = m ? 'Alamat publik standar untuk menerima koin atau dipantau (Watch-Only) di SidraWallet' : 'Pindai lewat MetaMask / Rabby (Connect Hardware Wallet > QR-based)';
+    if (m) return QRS.show($('#qr'), cur.address);
+    QRS.stop();
+    if (!Vault.isHD()) { $('#qr').textContent = 'Butuh wallet seed phrase'; return; }
+    try { QRS.pairing($('#qr'), Vault.pub()); } catch (e) { $('#qr').textContent = 'QR pairing gagal: ' + e.message; } };
+  q(Vault.isHD() ? 0 : 2); [0, 2].forEach(i => $('#q' + i).onclick = () => q(i));
+  $('#cp').onclick = () => { const t = document.createElement('textarea'); t.value = cur.address; document.body.append(t); t.select();
+    const ok = document.execCommand('copy'); t.remove(); toast(ok ? 'Alamat disalin' : 'Gagal menyalin'); };
   root.querySelectorAll('.net').forEach(b => b.onclick = () => { const n = NETS[b.dataset.n];
     ask(n[1], `<p>Chain ID ${n[0]}, simbol ${n[2]}</p><div class="guide">Semua jaringan EVM menggunakan alamat 0x... yang sama, cukup atur RPC jaringan tujuan di HP online Anda.</div><div class="qrcard"><div id="nq" class="qrbox"></div></div>${addrHtml(cur.address)}`, 'Selesai', null,
       s => new QRCode(s.querySelector('#nq'), { text: cur.address, width: 220, height: 220 }), 'Tutup'); });
@@ -175,9 +178,18 @@ function vaultView() {
 
 // ---------- Scan & Sign ----------
 function scanView() {
-  root.innerHTML = `<h2>Scan Sign</h2><div id="reader"></div><div class="guide">Arahkan kamera ke kode QR transaksi dari HP online (MetaMask atau SidraWallet) untuk memeriksa detail dan menandatangani secara offline.</div><p class="dim" id="sp"></p><button class="big" id="go">Mulai scan</button>`;
-  $('#go').onclick = () => QRS.scan(async txt => { await QRS.stop(); try { review(QRS.parse(txt)); } catch (e) { toast(e.message); scanView(); } }, p => $('#sp').textContent = p)
-    .catch(e => toast('Kamera gagal: ' + e));
+  QRS.stop();
+  root.innerHTML = `<h2>Scan Sign</h2><div id="reader"></div><p class="live" id="cam" hidden>Kamera Aktif — Arahkan ke QR Transaksi</p><div class="guide">Arahkan kamera ke kode QR transaksi dari HP online (MetaMask atau SidraWallet) untuk memeriksa detail dan menandatangani secara offline.</div><p class="dim" id="sp"></p><button class="big" id="go">📷 Mulai Scan Kamera</button><button class="big danger" id="st" hidden>⏹ Hentikan Kamera</button>`;
+  const go_ = $('#go'), st = $('#st'), cam = $('#cam');
+  st.onclick = scanView;
+  go_.onclick = async () => {
+    go_.hidden = true; $('#sp').textContent = 'Membuka kamera…';
+    try {
+      await QRS.scan(async txt => { await QRS.stop(); if (!go_.isConnected) return; st.hidden = cam.hidden = true; go_.hidden = false;
+        try { review(QRS.parse(txt)); } catch (e) { toast(e.message); scanView(); } }, p => $('#sp').textContent = p);
+      if (go_.isConnected && go_.hidden) { st.hidden = cam.hidden = false; $('#sp').textContent = ''; }
+    } catch (e) { if (go_.isConnected) { scanView(); toast('Kamera gagal: ' + e); } }
+  };
 }
 function review(req) {
   const a = Vault.accounts();
