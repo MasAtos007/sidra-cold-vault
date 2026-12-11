@@ -21,8 +21,8 @@ const QRS = (() => {
     document.querySelectorAll('video').forEach(v => { if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); });
   }
   async function scan(onText, onProgress) {
-    await stop(); asm = {}; let dec = window.URLib ? new URLib.URDecoder() : null, done = false; scanner = new Html5Qrcode('reader');
-    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, txt => {
+    await stop(); asm = {}; let dec = window.URLib ? new URLib.URDecoder() : null, done = false; const me = scanner = new Html5Qrcode('reader');
+    await me.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, txt => {
       if (done) return;
       if (/^ur:/i.test(txt)) {
         if (!dec) return onProgress && onProgress('Pustaka UR tidak ada di APK ini');
@@ -36,6 +36,7 @@ const QRS = (() => {
       const got = Object.keys(a.p).length; onProgress && onProgress(`Chunk ${got}/${n}`);
       if (got === n) onText(Array.from({ length: n }, (_, k) => a.p[k + 1]).join(''));
     }, () => {});
+    if (scanner !== me) { try { await me.stop(); me.clear(); } catch (e) {} }
   }
 
   function animate(el, enc) {
