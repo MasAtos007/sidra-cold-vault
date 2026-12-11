@@ -43,15 +43,15 @@ jobs:
           mkdir -p "$V" /tmp/ur && cd /tmp/ur
           npm init -y
           npm i ethers@5.7.2 qrcodejs@1.0.0 html5-qrcode@2.3.8 @ngraveio/bc-ur@1.1.13 @keystonehq/bc-ur-registry-eth@0.19.1 buffer@6.0.3 assert@2.1.0 process@0.11.10 crypto-browserify@3.12.0 events@3.3.0 stream-browserify@3.0.0 stream-http@3.2.0 https-browserify@1.0.0 browserify-zlib@0.2.0 url@0.11.1 vm-browserify@1.1.2 esbuild@0.19.12
-          
+
           cp node_modules/ethers/dist/ethers.umd.min.js "$V/ethers.umd.min.js"
           cp node_modules/qrcodejs/qrcode.min.js "$V/qrcode.min.js"
           cp node_modules/html5-qrcode/html5-qrcode.min.js "$V/html5-qrcode.min.js"
-          
+
           printf '%s\n' "export { URDecoder } from '@ngraveio/bc-ur';" "export { CryptoHDKey, CryptoKeypath, PathComponent, EthSignRequest, ETHSignature } from '@keystonehq/bc-ur-registry-eth';" "export { Buffer } from 'buffer';" > e.js
           printf '%s\n' "import { Buffer } from 'buffer';" "import process from 'process/browser';" "export { Buffer, process };" > shim.js
           npx esbuild e.js --bundle --minify --format=iife --global-name=URLib --inject:shim.js --define:global=globalThis --alias:crypto=crypto-browserify --alias:events=events --alias:stream=stream-browserify --alias:http=stream-http --alias:https=https-browserify --alias:zlib=browserify-zlib --alias:url=url --alias:vm=vm-browserify --outfile="$V/ur.min.js"
-          
+
           ls -lh "$V"
           for f in ethers.umd.min.js qrcode.min.js html5-qrcode.min.js ur.min.js; do
             test -s "$V/$f" || { echo "::error::$f gagal dibuat atau berukuran 0 byte"; exit 1; }
@@ -105,11 +105,18 @@ jobs:
           path: release-output/*.apk
           if-no-files-found: error
 
+      - name: Siapkan catatan rilis
+        run: |
+          if [ -f RELEASE_NOTES.md ]; then cp RELEASE_NOTES.md notes.md; else : > notes.md; fi
+          printf '\n### Checksum SHA-256\n\n%s\n' "$(cd release-output && sha256sum *.apk)" >> notes.md
+
       - name: Buat GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Sidra Cold Vault v${{ github.run_number }} (${{ steps.mode.outputs.mode }})
           files: release-output/*.apk
-          prerelease: ${{ steps.mode.outputs.mode == 'debug' }}
-          generate_release_notes: true
+          body_path: notes.md
+          prerelease: false
+          make_latest: true
+          generate_release_notes: false
