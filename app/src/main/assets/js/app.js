@@ -1,16 +1,15 @@
 const $ = s => document.querySelector(s), root = $('#main');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let tab = 'vault', sel = 0, hiddenAt = 0, idle = null, pendingMnemonic = null; // seed baru, hanya di memori
+let tab = 'vault', sel = 0, hiddenAt = 0, idle = null, pageBack = null, pendingMnemonic = null; // seed baru, hanya di memori
 const PP_GUIDE = `<div class="guide"><b>Panduan kata ke-13 / ke-25</b><ul><li>Cukup ketik 1 kata sandi tambahan saja (tidak perlu mengetik ulang 12 kata utama).</li><li>Biarkan KOSONG untuk membuka Dompet Utama.</li><li>Berlaku untuk dompet seed yang sedang aktif. Jika diisi kata tambahan, alamat dompet (0x...) akan otomatis berubah menjadi Dompet Rahasia terpisah. Pastikan tidak salah huruf besar/kecil atau spasi karena salah 1 karakter akan membuka alamat kosong yang berbeda.</li></ul></div>`;
 
 // ---------- util UI ----------
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, 3500); }
 function ask(title, body, ok = 'Lanjut', validate, mount, cancel = 'Batal') {
   return new Promise(res => {
-    const m = $('#modal'); m.innerHTML = `<div class="sheet">${tab === 'settings' && !Vault.locked() ? '<button class="back" data-back>← Kembali</button>' : ''}<h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
+    const m = $('#modal'); m.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${body}<div class="err"></div><div class="row"><button class="ghost" data-x>${cancel}</button><button data-ok>${ok}</button></div></div>`; m.hidden = false;
     const s = m.firstChild, close = () => { m.hidden = true; m.innerHTML = ''; };
-    const back = s.querySelector('[data-back]'); if (back) back.onclick = () => { close(); res(null); };
-    mount && mount(s); const f = s.querySelector('input:not([type=hidden]),textarea'); f && f.focus();
+    mount && mount(s); const f = s.querySelector('input:not([type=hidden]),textarea'); if (f) { f.classList.add('dpad-focus'); f.focus(); }
     s.querySelector('[data-x]').onclick = () => { close(); res(null); };
     s.querySelector('[data-ok]').onclick = () => {
       const v = {}; s.querySelectorAll('input,textarea').forEach(e => v[e.id] = e.type === 'checkbox' ? e.checked : e.value);
@@ -50,7 +49,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- boot / unlock / onboarding ----------
 function boot() {
-  netBadge(); modeBadge(); $('#nav').hidden = true; $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
+  netBadge(); modeBadge(); $('#lock').hidden = true; $('#modal').hidden = true; QRS.stop();
   if (!Vault.exists()) return onboarding(false);
   root.innerHTML = `<h2>Vault terkunci</h2><div class="card">${pinField}
     <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="password" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
@@ -60,13 +59,14 @@ function boot() {
     catch (e) { if (e.message === 'WIPED') return boot(); $('#e').textContent = /^\d{6}$/.test($('#pin').value) ? e.message : 'PIN harus 6 digit angka'; $('#pin').value = ''; return; }
     sel = 0; main();
   };
+  $('#pin').classList.add('dpad-focus'); $('#pin').focus();
   $('#un').onclick = go; $('#pin').onkeydown = e => e.key === 'Enter' && go();
 }
 function onboarding(cancelable) {
-  $('#nav').hidden = !cancelable; QRS.stop();
-  root.innerHTML = `${cancelable ? '<button class="back" id="bk">← Kembali</button>' : ''}<h2>${cancelable ? 'Tambah Wallet Baru' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet yang sudah ada tetap aman, tidak ditimpa.' : 'Penandatangan transaksi offline.'}</p>
+  QRS.stop();
+  root.innerHTML = `<h2>${cancelable ? 'Tambah Wallet Baru' : 'Sidra Cold Vault'}</h2><p class="dim">${cancelable ? 'Dompet yang sudah ada tetap aman, tidak ditimpa.' : 'Penandatangan transaksi offline.'}</p>
   <input id="wn" maxlength="24" placeholder="Nama dompet (opsional)"><button class="big" id="cw">Buat Seed Baru</button><button class="big ghost" id="is">Impor Seed Phrase</button><button class="big ghost" id="ik">Impor Private Key</button>`;
-  if (cancelable) $('#bk').onclick = manageView;
+  pageBack = cancelable ? manageView : null;
   const getPin = async () => {
     if (!Vault.exists()) return newPin();
     const p = await askPin('Masukkan PIN Anda');
@@ -107,12 +107,12 @@ async function showKey() {
   });
 }
 function manageView() {
-  QRS.stop(); $('#nav').hidden = false;
+  QRS.stop();
   const list = Vault.wallets();
-  root.innerHTML = `<button class="back" id="mb">← Kembali</button><h2>Kelola Dompet</h2><p class="dim">Ketuk dompet untuk menggunakannya.</p><div class="list">${list.map(w => `<button class="acct ${w.id === Vault.walletId() ? 'active' : ''}" data-id="${w.id}"><b>${esc(w.name)}</b><small>${w.hd ? 'Seed phrase' : 'Private key'}</small></button>`).join('')}</div>
+  root.innerHTML = `<h2>Kelola Dompet</h2><p class="dim">Ketuk dompet untuk menggunakannya.</p><div class="list">${list.map(w => `<button class="acct ${w.id === Vault.walletId() ? 'active' : ''}" data-id="${w.id}"><b>${esc(w.name)}</b><small>${w.hd ? 'Seed phrase' : 'Private key'}</small></button>`).join('')}</div>
   <button class="big" id="mn">+ Tambah Wallet Baru</button><button class="big ghost" id="mr">Ubah Nama Wallet Aktif</button><button class="big danger" id="md">Hapus Wallet Aktif</button>`;
   root.querySelectorAll('[data-id]').forEach(b => b.onclick = () => switchTo(b.dataset.id, manageView));
-  $('#mn').onclick = () => onboarding(true); $('#mb').onclick = () => go(tab);
+  $('#mn').onclick = () => onboarding(true); pageBack = () => go(tab);
   $('#mr').onclick = async () => { const v = await ask('Ubah nama wallet', `<input id="nm" maxlength="24" value="${esc(curWallet().name)}">`, 'Simpan', v => v.nm.trim() ? '' : 'Nama tidak boleh kosong');
     if (v) withPin('PIN untuk menyimpan', async pin => { await Vault.renameWallet(pin, v.nm); manageView(); }); };
   $('#md').onclick = async () => {
@@ -130,11 +130,10 @@ function segs(s, attr, hid, cb) {
 }
 
 // ---------- navigasi ----------
-function main() { $('#nav').hidden = false; $('#lock').hidden = false; go('vault'); arm(); }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+function main() { $('#lock').hidden = false; go('vault'); arm(); }
 function go(t) {
+  pageBack = null;
   tab = t; QRS.stop(); modeBadge();                                  // kamera selalu dihentikan saat pindah tab
-  document.querySelectorAll('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   ({ vault: vaultView, scan: scanView, settings: settingsView })[t]();
 }
 
@@ -213,7 +212,7 @@ function review(req) {
     if (danger.length && !await ask('Peringatan keamanan', `<div class="warn">${danger.map(esc).join('<br>')}</div>`, 'Tetap tanda tangani', null, null, 'Batal')) return;
     withPin('Masukkan PIN untuk menandatangani', async pin => {
       const out = await Vault.withWallet(pin, idx, w => req.ur ? QRS.signUR(w, req) : req.kind === 'tx' ? QRS.signTx(w, req) : QRS.signMsg(w, req));
-      root.innerHTML = `<h2>${req.kind === 'tx' ? 'Signed TX' : 'Signature'}</h2><div class="card qrcard"><div id="qr"></div><p class="dim">Pindai dengan HP online untuk broadcast / verifikasi.</p></div><button class="big" id="dn">Selesai</button>`;
+      root.innerHTML = `<h2>${req.kind === 'tx' ? 'Signed TX' : 'Signature'}</h2><div class="card qrcard signed"><div id="qr"></div><p class="dim">Pindai dengan HP online untuk broadcast / verifikasi.</p></div><button class="big" id="dn">Selesai</button>`;
       req.ur ? QRS.animate($('#qr'), out) : QRS.show($('#qr'), out);
       // Hidden vault sengaja tidak dicatat agar keberadaannya tidak terungkap
       if (req.kind === 'tx' && !Vault.hidden()) { const d = QRS.describe(req.tx, req.meta);
@@ -259,55 +258,60 @@ function settingsView() {
 boot();
 
 // ---------- tombol perangkat keras ----------
-let prevTab = 'vault';
-const shown = e => !!e && e.getClientRects().length > 0;
+const shown = e => !!e && e.getClientRects().length > 0 && !(e.closest('details:not([open])') && !e.matches('summary'));
 const scope = () => $('#modal').hidden ? $('#main') : $('#modal .sheet');
+const isField = e => !!e && e.matches('input, textarea');
 function move(dir, scroll) {
-  const box = scope(), items = [...box.querySelectorAll('button, summary, input:not([type=hidden]), textarea')].filter(shown);
-  const at = items.findIndex(e => e.classList.contains('kfocus'));
+  const box = scope(), items = [...box.querySelectorAll('button, summary, select, input:not([type=hidden]), textarea')].filter(e => shown(e) && !e.disabled);
+  const at = items.findIndex(e => e.classList.contains('dpad-focus'));
   const next = items[at < 0 ? (dir > 0 ? 0 : items.length - 1) : at + dir];
   const view = box.getBoundingClientRect(), r = next && next.getBoundingClientRect();
   // Gulir dulu bila item berikutnya masih jauh, agar detail transaksi tidak terlompati
   if (scroll && (!r || r.top > view.bottom + 40 || r.bottom < view.top - 40)) return box.scrollBy({ top: dir * view.height * 0.5, behavior: 'smooth' });
   if (!next) return;
-  items.forEach(e => e.classList.remove('kfocus'));
-  next.classList.add('kfocus'); next.scrollIntoView({ block: 'nearest' });
+  document.querySelectorAll('.dpad-focus').forEach(e => e.classList.remove('dpad-focus'));
+  if (isField(document.activeElement)) document.activeElement.blur();
+  next.classList.add('dpad-focus'); next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function side(dir) {
-  const topLevel = $('#modal').hidden && !$('#nav').hidden && !$('#main .back') && $('#main #q0, #main #go, #main #s1');
-  if (!topLevel) return move(dir);
-  const pages = ['q0', 'q2', 'scan', 'settings'];
-  const now = tab === 'vault' ? ($('#q2').classList.contains('active') ? 1 : 0) : pages.indexOf(tab);
-  const to = pages[now + dir]; if (!to) return;
-  const t = to[0] === 'q' ? 'vault' : to;
-  if (t !== tab) { prevTab = tab; go(t); }
-  if (t === 'vault') $('#' + to).click();
+  if ($('#modal').hidden && !pageBack && $('#main #q0')) return $(dir < 0 ? '#q0' : '#q2').click();
+  move(dir);
+}
+function open_(view) {
+  if (Vault.locked()) return toast('Buka kunci dulu');
+  if (!$('#modal').hidden) return toast('Tutup dialog dulu (BACK)');
+  go(view); return true;
 }
 const keys = {
   up: () => move(-1, true), down: () => move(1, true), left: () => side(-1), right: () => side(1),
+  vault: () => open_('vault'), settings: () => open_('settings'),
   back() {
-    const el = $('#modal').hidden ? $('#main .back, #main #cn, #main #dn') : $('#modal [data-x]');
+    if (!$('#modal').hidden) return $('#modal [data-x]').click();
+    const el = $('#main #cn, #main #dn');
     if (el) return el.click();
-    if (!$('#nav').hidden && tab !== 'vault') { const t = prevTab === tab ? 'vault' : prevTab; prevTab = 'vault'; go(t); }
+    if (pageBack) return pageBack();
+    if (!Vault.locked() && tab !== 'vault') go('vault');
   },
   ok() {
-    const box = scope(), pick = box.querySelector('.kfocus');
-    // Tanpa sorotan, OK menjalankan aksi utama layar. Tanda tangan tetap meminta PIN.
-    const el = shown(pick) ? pick : $('#modal').hidden ? $('#main #sg, #main #dn, #main #un, #main #go:not([hidden])') : $('#modal [data-ok]');
-    if (!el) return toast('Pilih item dengan ▲ ▼');
-    if (el.matches('input, textarea')) { const main = $('#modal [data-ok], #main #un'); return main && el.value ? main.click() : el.focus(); }
-    el.click();
+    const pick = scope().querySelector('.dpad-focus');
+    if (!shown(pick)) return move(1);
+    if (isField(pick)) { pick.blur(); return pick.focus(); }     // memunculkan keyboard
+    if (pick.matches('select')) return pick.showPicker ? pick.showPicker() : pick.focus();
+    pick.click();
   },
   scan() {
-    if (Vault.locked()) return toast('Buka kunci dulu');
-    if (!$('#modal').hidden) return toast('Tutup dialog dulu (BACK)');
     const start = $('#main #go');
-    if (start && start.hidden) return scanView();          // kamera menyala atau sedang dibuka
-    if (tab !== 'scan') prevTab = tab;
-    go('scan'); $('#go').click();
+    if (start && start.hidden && $('#modal').hidden) return scanView();   // kamera menyala atau sedang dibuka
+    if (open_('scan')) $('#go').click();
   }
 };
 document.querySelectorAll('#keypad [data-k]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); navigator.vibrate?.(25); });
   b.onclick = () => keys[b.dataset.k]();
+});
+// Enter di keyboard: pindah ke kolom kosong berikutnya, atau tekan tombol konfirmasi
+$('#modal').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input')) return;
+  const empty = [...$('#modal').querySelectorAll('input:not([type=hidden])')].find(i => !i.value);
+  empty ? empty.focus() : $('#modal [data-ok]').click();
 });
