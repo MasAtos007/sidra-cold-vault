@@ -4,6 +4,8 @@
 
 Seluruh siklus pembuatan kunci rahasia (*seed phrase*), enkripsi *private key*, hingga penandatanganan transaksi dilakukan secara luring (*offline*) tanpa menyentuh jaringan internet, menggunakan pertukaran kode QR dua arah (**Two-Way Air-Gapped QR Protocol**).
 
+> **Baca dulu bagian 1–6 sebelum memasang.** Tautan unduhan ada di [Bagian 7](#7-unduh--pasang-aplikasi), setelah Anda memahami cara pakainya.
+
 ---
 
 ## Daftar Isi
@@ -13,6 +15,7 @@ Seluruh siklus pembuatan kunci rahasia (*seed phrase*), enkripsi *private key*, 
 4. [Panduan Menu & Fitur Aplikasi](#4-panduan-menu--fitur-aplikasi)
 5. [Dukungan Jaringan & Standar Teknis](#5-dukungan-jaringan--standar-teknis)
 6. [Prosedur Pemulihan & Mitigasi Risiko](#6-prosedur-pemulihan--mitigasi-risiko)
+7. [Unduh & Pasang Aplikasi](#7-unduh--pasang-aplikasi)
 
 ---
 
@@ -37,7 +40,8 @@ Agar tingkat keamanan perangkat setara dengan brankas perangkat keras fisik, *sm
 
 * **Enkripsi Lokal Standar Industri:** *Seed phrase* (12/24 kata) dan *private key* dienkripsi secara lokal menggunakan **Web Crypto API (`AES-256-GCM`)** dengan derivasi kunci **PBKDF2 (100.000 iterasi)** yang diikat pada PIN 6 digit pengguna.
 * **Perlindungan Brute-Force (*Auto-Wipe*):** Apabila terjadi percobaan akses paksa dengan salah memasukkan PIN sebanyak **5 kali berturut-turut**, aplikasi otomatis menghancurkan (*wipe*) seluruh data brankas dari penyimpanan perangkat secara permanen.
-* **Memori Volatil (*Zero-Persistence Session*):** *Private key* hanya didekripsi sementara di dalam memori volatil saat proses penandatanganan transaksi berlangsung, dan langsung dihapus kembali setelah selesai atau saat kunci layar (*Auto-Lock*) aktif.
+* **Memori Volatil (*Zero-Persistence Session*):** *Private key* hanya didekripsi sementara di dalam memori saat penandatanganan berlangsung, lalu dilepas kembali. Tampilan *Private Key* per akun juga wajib PIN dan tersembunyi otomatis setelah 30 detik.
+* **Kunci Otomatis:** Vault terkunci setelah 2 menit tanpa aktivitas, atau jika aplikasi berada di latar belakang lebih dari 30 detik.
 * **Hidden Vault (Kata ke-13 / Kata ke-25):** Mendukung penambahan *BIP-39 Passphrase* opsional di memori sesi untuk menurunkan ruang dompet rahasia yang terpisah sepenuhnya dari Dompet Utama.
 
 ---
@@ -71,15 +75,37 @@ Karena perangkat *Cold Vault* terputus dari internet, seluruh interaksi dengan j
 
 ## 4. Panduan Menu & Fitur Aplikasi
 
-| Menu / Tab | Fungsi Utama |
+### Mengenal Sasis & Tombol Fisik
+
+Tampilan aplikasi menyerupai hardware wallet: layar OLED di atas, tombol di bawah. Tidak ada tab di dalam layar, semua navigasi lewat tombol (sentuhan langsung pada layar juga berfungsi).
+
+| Tombol | Fungsi |
 | :--- | :--- |
-| **Tab Vault** | Menampilkan **QR MetaMask (EIP-4527)** untuk *pairing* ke MetaMask/Rabby, **QR Address `0x...`** untuk menerima aset, serta katalog logo jaringan EVM yang didukung. |
-| **Tab Scan Sign** | Membuka pemindai kamera luring untuk membaca **QR Permintaan Transaksi** dari HP online, menampilkan dekoder detail transaksi (*Anti-Blind Signing*), dan menghasilkan **QR Tanda Tangan**. |
-| **Settings — Lihat & Verifikasi Frasa** | Menampilkan kembali 12 atau 24 kata *seed phrase* utama Anda (mewajibkan verifikasi **PIN 6 digit** terlebih dahulu). |
-| **Settings — Buka Hidden Vault** | Memasukkan **kata ke-13 / kata ke-25 (*Passphrase*)** untuk membuka brankas rahasia dengan alamat `0x...` yang berbeda. Biarkan kosong untuk kembali ke Dompet Utama. |
-| **Settings — Tambah / Pulihkan Dompet** | Mengimpor atau memulihkan dompet menggunakan 12/24 kata *seed phrase* BIP-39 atau *private key* tunggal. |
-| **Settings — Riwayat Tanda Tangan** | Log audit lokal yang mencatat waktu, jaringan, alamat tujuan, dan nominal setiap transaksi yang pernah ditandatangani oleh perangkat. |
-| **Settings — Reset** | Menghapus seluruh data brankas, PIN, dan log dari memori perangkat secara permanen (*Factory Reset*). |
+| **⏻ POWER** | Layar mati saat aplikasi dibuka. Tekan untuk menyalakan (boot 1,6 detik). Saat menyala, menekannya mengunci vault dan mematikan layar. |
+| **🏠 VAULT** | Layar utama: pemilih wallet, QR, daftar akun, dan katalog jaringan. |
+| **🔒 LOCK** | Mengunci vault dengan cepat tanpa mematikan layar. |
+| **↩ BACK** | Menutup dialog atau sub-menu, atau kembali ke layar sebelumnya. |
+| **▲ ▼** | Memindahkan sorotan ke elemen berikutnya atau sebelumnya, atau menggulir layar. |
+| **◀ QR / QR ▶** | Di layar Vault, mengganti mode QR (*MetaMask QR* dan *Address 0x*). Di dialog, menggeser sorotan. |
+| **OK / SIGN** | Menjalankan elemen yang disorot. Pada layar PIN dengan 6 digit terisi, langsung mengeksekusi aksi utama. |
+| **⚙ SET** | Membuka menu Settings. |
+| **📷 SCAN** | Membuka pemindai kamera (Scan Sign). Ditekan lagi untuk menghentikan kamera. |
+
+**Memasukkan PIN:** gunakan numpad di layar (keyboard Android tidak muncul). LED di atas layar: hijau = siap dan offline, merah berkedip = HP terdeteksi online, mati = daya off.
+
+### Menu & Fitur
+
+| Menu | Fungsi Utama |
+| :--- | :--- |
+| **Vault** | **QR MetaMask (EIP-4527)** untuk *pairing*, **QR Address `0x...`** untuk menerima aset, pemilih wallet, manajemen akun (**+ Akun**, **Edit Nama**, **Hapus Akun**), **Lihat Private Key Akun Ini**, dan katalog jaringan EVM (ketuk jaringan untuk Chain ID dan QR terima). |
+| **Scan Sign** | Membaca **QR Permintaan Transaksi** dari HP online, menampilkan detail transaksi (*Anti-Blind Signing*), lalu menghasilkan **QR Tanda Tangan** (animasi jika panjang). Mendukung `ur:eth-sign-request` (MetaMask) dan format Sidra JSON. |
+| **Settings — Lihat & Verifikasi Frasa** | Menampilkan kembali *seed phrase* wallet aktif (wajib PIN). |
+| **Settings — Buka Hidden Vault** | Memasukkan **1 kata tambahan (kata ke-13 / ke-25)** untuk membuka dompet rahasia dengan alamat berbeda. Kosongkan untuk Dompet Utama. Salah 1 karakter membuka alamat kosong yang lain. |
+| **Settings — Kelola Dompet** | Banyak wallet dalam satu aplikasi: **Buat Seed Baru**, **Impor Seed Phrase**, atau **Impor Private Key** tanpa menimpa wallet lama. Bisa ganti, ubah nama, dan hapus wallet (butuh PIN; wallet terakhir tidak bisa dihapus). |
+| **Settings — Riwayat Tanda Tangan** | Log lokal waktu, Chain ID, tujuan, dan nominal transaksi Dompet Utama. Hidden Vault sengaja tidak dicatat. |
+| **Settings — Reset** | Menghapus seluruh data vault, PIN, dan riwayat secara permanen. |
+
+> **Penting saat membuat wallet baru:** seed baru hanya disimpan setelah Anda menekan **Saya Sudah Catat & Simpan**. Jika ditutup atau dibatalkan, tidak ada yang tersimpan.
 
 ---
 
@@ -99,3 +125,17 @@ Karena perangkat *Cold Vault* terputus dari internet, seluruh interaksi dengan j
 * **Jika HP Offline Rusak atau Hilang:** Aset kripto tersimpan di jaringan *blockchain*, bukan di dalam HP. Anda cukup menginstal **Sidra Cold Vault** (atau dompet standar BIP-39 lainnya) di perangkat baru, lalu masukkan **12/24 kata *seed phrase*** (serta *passphrase* jika digunakan) untuk memulihkan seluruh akses aset Anda.
 * **Jika HP Offline Tidak Sengaja Terhubung Internet:** Anggap status *air-gapped* perangkat telah tercemar. Segera buat dompet baru di perangkat lain yang bersih, lalu transfer seluruh saldo aset Anda ke alamat baru tersebut.
 * **Penyimpanan Cadangan Jangka Panjang:** Catat 12/24 kata *seed phrase* secara berurutan di atas kertas bebas asam atau ukir pada **pelat logam tahan api/air (*stainless steel / titanium*)**. Jangan pernah memfoto, mengetik di aplikasi catatan ponsel, atau menyimpannya di penyimpanan *cloud*.
+
+---
+
+## 7. Unduh & Pasang Aplikasi
+
+Pastikan Anda sudah membaca bagian 1–6.
+
+1. Buka halaman rilis: **https://github.com/MasAtos007/sidra-cold-vault/releases/latest** (otomatis membuka rilis terbaru).
+2. Unduh file `SidraColdVault-v<nomor>.apk` dari bagian **Assets**. Unduh memakai **HP/PC lain yang online**, bukan HP offline.
+3. Pindahkan APK ke HP offline lewat **MicroSD atau Flashdisk OTG**, lalu pasang.
+4. **Rilis bertanda *Pre-release*** adalah APK debug (build tanpa keystore pribadi). APK dengan tanda tangan berbeda tidak bisa menimpa versi lama.
+5. **Sebelum memperbarui:** catat seed phrase dan private key semua wallet. Jika pembaruan gagal dan aplikasi harus dicopot, seluruh isi vault ikut terhapus.
+
+**Status pengujian:** kompatibilitas dengan MetaMask, Rabby, dan OKX Wallet belum diverifikasi pada perangkat sungguhan. Uji dulu dengan wallet kosong atau dana sangat kecil sebelum memindahkan aset bernilai.
