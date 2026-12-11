@@ -36,3 +36,11 @@ nav button.active{color:#1a1306;background:var(--brass);border-color:var(--brass
 .guide ul{margin:6px 0 0;padding-left:18px}.chip{vertical-align:middle}.chip.hid{color:#c9a6ff;border-color:#c9a6ff;background:#a56eff22}
 .menu{text-align:left}.menu small{display:block;font-size:13px;font-weight:400;opacity:.75}
 select{display:block;width:100%;font:inherit;color:var(--tx);background:var(--panel);border:1px solid var(--brass);border-radius:10px;padding:12px;margin-top:4px}#mode{align-self:center;text-align:center}.acct small{display:block;color:var(--dim)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.brand{min-width:0}.brand>b{display:block;font-size:17px;letter-spacing:.04em}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border:1px solid;border-radius:99px;white-space:nowrap}.tag.ok::before{content:"● "}
+.tag.ok,.tag.okc{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.hid{color:#c9a6ff}
+.lockbtn{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
+.qrcard{display:flex;flex-direction:column;align-items:center;text-align:center}.qrcard .seg{align-self:stretch}.qrcard #qr,.qrcard .qrbox{margin:10px auto}
+.addr{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
+.live{color:var(--ok);font-weight:700;text-align:center}.back{width:100%;margin-bottom:12px;background:var(--bg);color:var(--tx);border:1px solid var(--brass);font-size:18px}
