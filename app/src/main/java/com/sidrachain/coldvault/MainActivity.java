@@ -2,8 +2,14 @@ package com.sidrachain.coldvault;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.WindowManager;
 import android.webkit.*;
 import androidx.webkit.WebViewAssetLoader;
@@ -14,6 +20,13 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private PermissionRequest pending;
+
+    private final BroadcastReceiver radioReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            syncOfflineStatusToWebView();
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -45,6 +58,10 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !HOST.equals(r.getUrl().getHost());
             }
+            @Override public void onPageFinished(WebView v, String url) {
+                super.onPageFinished(v, url);
+                syncOfflineStatusToWebView();
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -60,7 +77,39 @@ public class MainActivity extends Activity {
                 });
             }
         });
+
+        syncOfflineStatusToWebView();
         web.loadUrl("https://" + HOST + "/assets/index.html");
+    }
+
+    private void syncOfflineStatusToWebView() {
+        if (web == null) return;
+        boolean airplaneOn = Settings.Global.getInt(
+            getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
+
+        boolean wifiOn = false;
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) wifiOn = wm.isWifiEnabled();
+        } catch (Exception ignored) {}
+
+        // Dianggap online jika Mode Pesawat mati ATAU Wi-Fi menyala
+        boolean isRadioActive = (!airplaneOn) || wifiOn;
+        web.setNetworkAvailable(isRadioActive);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+        filter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+        registerReceiver(radioReceiver, filter);
+        syncOfflineStatusToWebView();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        try { unregisterReceiver(radioReceiver); } catch (Exception ignored) {}
     }
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
