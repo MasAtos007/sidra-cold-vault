@@ -63,7 +63,7 @@ body{height:100vh;height:100dvh;padding:calc(8px + env(safe-area-inset-top)) 8px
 #keypad .dpad .left,#keypad .dpad .right{width:30%;height:34%}
 #keypad .dpad .ok{left:29%;top:29%;width:42%;height:42%;border-radius:50%;font-size:12px;line-height:1.2;color:#042a27;background:radial-gradient(circle at 35% 30%,#6ff5e0,#14a99a);box-shadow:0 0 14px #2ee6d088,0 3px 0 #0b5c54}
 
-@media (max-height:480px){#keypad{display:none}}
+
 /* Layar ringkas anti-terpotong */
 #oled-screen,#oled-screen *{box-sizing:border-box}#oled-screen{overflow:hidden;font-size:clamp(.8rem,3.5vw,.95rem)}
 #oled-screen main{overflow-y:auto;overflow-x:hidden;padding:4px 8px 24px}#oled-screen h2{font-size:1.1rem;margin:4px 0 8px}#oled-screen h3{font-size:1rem;margin-bottom:6px}
@@ -76,3 +76,10 @@ body{height:100vh;height:100dvh;padding:calc(8px + env(safe-area-inset-top)) 8px
 #oled-screen .signed #qr img,#oled-screen .signed #qr canvas{width:min(220px,62vw);height:min(220px,62vw)}
 #keypad .col{display:flex;flex-direction:column;gap:12px}#keypad .hw{width:min(19vw,78px);height:min(18vw,9vh,62px);font-size:10px;gap:0}#keypad .hw span{font-size:16px;line-height:1.1}#keypad .hw svg{width:18px;height:18px}
 .dpad-focus{outline:2px solid #2ee6d0!important;outline-offset:-2px;box-shadow:0 0 10px #2ee6d0!important}
+/* Sasis terkunci dan numpad */
+body{height:100vh;height:100svh;min-height:560px;overflow:hidden}
+#oled-screen{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden}
+#keypad{flex:none;height:clamp(200px,34vh,300px);height:clamp(200px,34svh,300px)}.dpad{--d:min(50vw,200px)}
+.pinrow{margin:4px 0;text-align:center}.pinrow small{color:var(--dim)}.pinrow div{display:flex;justify-content:center;gap:6px;margin-top:2px}
+.pinrow i{width:1.9rem;height:2.1rem;border:1px solid var(--line);border-radius:8px;font-style:normal;font-size:1.5rem;line-height:2rem}.pinrow.on i{border-color:var(--brass)}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:260px;margin:6px auto}#oled-screen .numpad button{min-height:2.3rem;padding:.2rem}
