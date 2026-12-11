@@ -44,3 +44,23 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;pad
 .qrcard{display:flex;flex-direction:column;align-items:center;text-align:center}.qrcard .seg{align-self:stretch}.qrcard #qr,.qrcard .qrbox{margin:10px auto}
 .addr{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
 .live{color:var(--ok);font-weight:700;text-align:center}.back{width:100%;margin-bottom:12px;background:var(--bg);color:var(--tx);border:1px solid var(--brass);font-size:18px}
+
+/* Sasis perangkat keras */
+html,body{overflow:hidden}
+body{height:100vh;height:100dvh;padding:calc(8px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));gap:8px;background:linear-gradient(145deg,#2b2f36,#1c1f24 45%,#15171b);border:2px solid #3a3f47;border-radius:22px}
+#oled-screen{flex:62 1 0;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden;background:#0a0c0e;border:1px solid #565d68;outline:5px solid #0a0c0e;outline-offset:-6px;border-radius:16px;padding:6px;box-shadow:inset 0 2px 10px rgba(0,0,0,.9)}
+#oled-screen header{padding:6px 8px}#oled-screen .brand>b{font-size:14px}#oled-screen .lockbtn{width:36px;height:36px;min-height:36px}
+#oled-screen nav{padding:4px 6px;gap:4px;background:none;border:0;border-bottom:1px solid var(--line)}#oled-screen nav button{min-height:34px;padding:4px;font-size:13px}
+#oled-screen main{min-height:0;overflow-y:auto;padding:4px 10px 16px}#oled-screen h2{font-size:18px}
+#oled-screen #modal{position:absolute}#oled-screen .sheet{max-height:100%}#oled-screen #toast{position:absolute;bottom:10px}
+#keypad{flex:38 1 0;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:6px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#keypad button{min-height:0;padding:0;color:#d5dae1;background:linear-gradient(#4a505a,#2a2e35);border:1px solid #0d0f12;box-shadow:0 4px 0 #0d0f12,inset 0 1px 0 #ffffff33;-webkit-tap-highlight-color:transparent}
+#keypad button:active{transform:translateY(2px);box-shadow:0 2px 0 #0d0f12,inset 0 2px 5px #000a}
+#keypad .hw{width:min(19vw,78px);height:min(19vw,64px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+.dpad{--d:min(52vw,27vh,210px);width:var(--d);height:var(--d);position:relative;flex:none;border-radius:50%;background:#111317;box-shadow:inset 0 2px 8px #000,0 1px 0 #ffffff22}
+#keypad .dpad button{position:absolute;width:34%;height:30%;border-radius:14px;font-size:14px}
+.dpad .up{left:33%;top:3%}.dpad .down{left:33%;bottom:3%}.dpad .left{top:33%;left:3%}.dpad .right{top:33%;right:3%}
+#keypad .dpad .left,#keypad .dpad .right{width:30%;height:34%}
+#keypad .dpad .ok{left:29%;top:29%;width:42%;height:42%;border-radius:50%;font-size:12px;line-height:1.2;color:#042a27;background:radial-gradient(circle at 35% 30%,#6ff5e0,#14a99a);box-shadow:0 0 14px #2ee6d088,0 3px 0 #0b5c54}
+.kfocus{outline:3px solid #2ee6d0!important;outline-offset:1px}
+@media (max-height:480px){#keypad{display:none}}
