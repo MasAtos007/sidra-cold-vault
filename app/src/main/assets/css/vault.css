@@ -35,3 +35,4 @@ nav button.active{color:#1a1306;background:var(--brass);border-color:var(--brass
 .guide{background:#e3b35a14;border:1px solid #e3b35a66;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;text-align:left}
 .guide ul{margin:6px 0 0;padding-left:18px}.chip{vertical-align:middle}.chip.hid{color:#c9a6ff;border-color:#c9a6ff;background:#a56eff22}
 .menu{text-align:left}.menu small{display:block;font-size:13px;font-weight:400;opacity:.75}
+select{display:block;width:100%;font:inherit;color:var(--tx);background:var(--panel);border:1px solid var(--brass);border-radius:10px;padding:12px;margin-top:4px}#mode{align-self:center;text-align:center}.acct small{display:block;color:var(--dim)}
