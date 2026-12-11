@@ -104,6 +104,7 @@ jobs:
           name: SidraColdVault-v${{ github.run_number }}
           path: release-output/*.apk
           if-no-files-found: error
+          retention-days: 3
 
       - name: Siapkan catatan rilis
         run: |
@@ -120,3 +121,11 @@ jobs:
           prerelease: false
           make_latest: true
           generate_release_notes: false
+
+      - name: Hapus rilis lama (hanya versi terbaru yang tampil)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list --repo "${{ github.repository }}" --limit 200 --json tagName --jq '.[].tagName' \
+            | grep -vx "v${{ github.run_number }}" \
+            | xargs -r -n1 gh release delete --repo "${{ github.repository }}" --cleanup-tag --yes
