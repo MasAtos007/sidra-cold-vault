@@ -83,3 +83,18 @@ body{height:100vh;height:100svh;min-height:560px;overflow:hidden}
 .pinrow{margin:4px 0;text-align:center}.pinrow small{color:var(--dim)}.pinrow div{display:flex;justify-content:center;gap:6px;margin-top:2px}
 .pinrow i{width:1.9rem;height:2.1rem;border:1px solid var(--line);border-radius:8px;font-style:normal;font-size:1.5rem;line-height:2rem}.pinrow.on i{border-color:var(--brass)}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:260px;margin:6px auto}#oled-screen .numpad button{min-height:2.3rem;padding:.2rem}
+/* Daya, LED, dan panel tombol */
+#led{position:absolute;top:1px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#2a2d34;z-index:60;transition:background .2s}
+#led.on{background:#00ff88;box-shadow:0 0 6px 2px #00ff88aa}#led.alert{background:#ff3b3b;box-shadow:0 0 6px 2px #ff3b3baa;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+#screen-off,#boot-screen{position:absolute;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#050608;border-radius:12px;padding:20px}
+#screen-off{display:flex}#boot-screen{display:none}#off-hint{color:#4b505a;font-size:.8rem}
+#boot-screen h1{font-size:1.15rem;letter-spacing:.14em;margin:10px 0 4px;color:#e8ecf2}#boot-screen p{color:#7d8591;font-size:.75rem;margin:0 0 16px}
+#boot-logo-slot{min-height:54px;display:grid;place-items:center}#boot-logo-slot img{max-width:96px;max-height:64px}
+#boot-screen .bar{width:62%;height:4px;border-radius:4px;background:#1b1f26;overflow:hidden}#boot-screen .bar i{display:block;height:100%;width:0;background:#2ee6d0;animation:fill 1.6s ease-out forwards}
+@keyframes fill{to{width:100%}}
+#keypad{flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;height:clamp(250px,42vh,350px);height:clamp(250px,42svh,350px)}
+#keypad .util{display:flex;gap:8px}#keypad .util .hw{width:auto;flex:1;height:38px;flex-direction:row;gap:6px;font-size:11px}
+#keypad .pad{flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#keypad .power{color:#7dffb8}#keypad .power svg{filter:drop-shadow(0 0 4px #00ff88)}
+.dpad{--d:min(46vw,190px,25svh)}#keypad .dpad .left,#keypad .dpad .right{font-size:10px;font-weight:700}
