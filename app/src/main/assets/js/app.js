@@ -111,7 +111,7 @@ function vaultView() {
 </div><h3 class="nh">Jaringan</h3><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
   const q = m => { [0, 1, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
     $('#hint').textContent = ['Connect Hardware Wallet > QR-based', 'Watch-only SidraWallet', 'Alamat terima'][m];
-    if (m === 0) { if (!Vault.isHD()) { $('#qr').textContent = 'Butuh vault seed phrase'; return QRS.stop(); } return QRS.pairing($('#qr'), Vault.pub()); }
+    if (m === 0) { if (!Vault.isHD()) { $('#qr').textContent = 'Butuh vault seed phrase'; return QRS.stop(); } try { QRS.pairing($('#qr'), Vault.pub()); } catch (e) { QRS.stop(); $('#qr').textContent = 'QR pairing gagal: ' + e.message; } return; }
     QRS.show($('#qr'), m === 1 ? JSON.stringify({ type: 'sidra-watch-only', chainId: 97453, address: cur.address, name: cur.name }) : cur.address); };
   q(Vault.isHD() ? 0 : 2); [0, 1, 2].forEach(i => $('#q' + i).onclick = () => q(i));
   root.querySelectorAll('.net').forEach(b => b.onclick = () => { const n = NETS[b.dataset.n];
