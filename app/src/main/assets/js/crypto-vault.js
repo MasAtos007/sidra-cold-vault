@@ -21,26 +21,36 @@ const Vault = (() => {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub(b.iv) }, await key(pin, ub(b.salt)), ub(b.ct));
     return JSON.parse(td.decode(pt));
   }
-  const root = (p, pass) => E.HDNode.fromMnemonic(p.mnemonic, pass || '');
-  function build(p, pass) {
-    const names = p.names || {};
-    if (p.pk) { const a = new ethers.Wallet(p.pk).address; return { pass: '', accounts: [{ address: a, name: names[a.toLowerCase()] || 'Vault 1' }] }; }
-    const r = root(p, pass), first = r.derivePath(path(0)).address;
-    const n = Math.max(1, (p.counts || {})[first.toLowerCase()] || 1), accounts = [];
-    for (let i = 0; i < n; i++) { const a = i ? r.derivePath(path(i)).address : first; accounts.push({ address: a, name: names[a.toLowerCase()] || `Vault ${i + 1}` }); }
+  const root = (w, pass) => E.HDNode.fromMnemonic(w.mnemonic, pass || '');
+  // Format lama (satu dompet) dibungkus menjadi wallets[]; nama dan jumlah akun ikut terbawa.
+  const upgrade = p => p.wallets ? p : { wallets: [{ ...p, id: 'w1', name: 'Dompet 1' }], active: 'w1' };
+  const find = (d, id) => d.wallets.find(w => w.id === id) || d.wallets[0];
+  function build(d, id, pass) {
+    const w = find(d, id), names = w.names || {};
+    const base = { wid: w.id, hd: !w.pk, wallets: d.wallets.map(x => ({ id: x.id, name: x.name, hd: !x.pk })) };
+    const acct = (a, i, n) => ({ i, address: a, name: names[a.toLowerCase()] || `Akun ${n}` });
+    if (w.pk) return { ...base, pass: '', accounts: [acct(new ethers.Wallet(w.pk).address, 0, 1)] };
+    const r = root(w, pass), first = r.derivePath(path(0)).address, f = first.toLowerCase();
+    const n = (w.counts || {})[f] || 1, gone = (w.removed || {})[f] || [], accounts = [];
+    for (let i = 0; i < n; i++) if (!gone.includes(i)) accounts.push(acct(i ? r.derivePath(path(i)).address : first, i, i + 1));
     const k = r.derivePath("m/44'/60'/0'"); // hanya data publik
-    return { pass: pass || '', accounts, pub: { key: k.publicKey, chain: k.chainCode, fp: r.fingerprint, pfp: k.parentFingerprint } };
+    return { ...base, first: f, pass: pass || '', accounts, pub: { key: k.publicKey, chain: k.chainCode, fp: r.fingerprint, pfp: k.parentFingerprint } };
   }
-  const save = async (p, pin) => localStorage.setItem(K, JSON.stringify({ blob: await enc(pin, p), hd: !p.pk }));
+  const save = async (d, pin) => localStorage.setItem(K, JSON.stringify({ blob: await enc(pin, d) }));
   function wipe() { localStorage.clear(); sessionStorage.clear(); S = null; }
   async function open(pin) {
     const m = meta(), f = (+localStorage.getItem(F) || 0) + 1;
     localStorage.setItem(F, f);                         // hitung SEBELUM mencoba dekripsi
     if (f > MAX) { wipe(); throw new Error('WIPED'); }
-    try { const p = await dec(pin, m.blob); localStorage.setItem(F, '0'); return p; }
+    try { const p = await dec(pin, m.blob); localStorage.setItem(F, '0'); return upgrade(p); }
     catch (e) { if (f >= MAX) { wipe(); throw new Error('WIPED'); } throw new Error(`PIN salah. Sisa percobaan: ${MAX - f}`); }
   }
-  async function commit(p, pin) { await save(p, pin); S = build(p, S ? S.pass : ''); }
+  // Ubah data, simpan terenkripsi, lalu bangun ulang sesi.
+  async function edit(pin, fn) {
+    const d = await open(pin), w = find(d, S.wid);
+    const next = fn(d, w) || S.wid, pass = next === S.wid ? S.pass : '';
+    d.active = next; await save(d, pin); S = build(d, next, pass);
+  }
   function checkMnemonic(text) {
     const mn = text.trim().toLowerCase().replace(/\s+/g, ' '), w = mn ? mn.split(' ') : [];
     if (w.length !== 12 && w.length !== 24) throw new Error(`Seed harus 12 atau 24 kata (terbaca ${w.length} kata)`);
@@ -54,25 +64,51 @@ const Vault = (() => {
     if (!/^0x[0-9a-fA-F]{64}$/.test(pk)) throw new Error('Private key harus 64 karakter heksadesimal');
     new ethers.Wallet(pk); return pk;
   }
+  const clean = n => n.trim().slice(0, 24);
+  const secretOf = async pin => find(await open(pin), S.wid);
+  const keyOf = (w, i) => w.pk || root(w, S.pass).derivePath(path(S.accounts[i].i)).privateKey;
   return {
-    exists: () => !!meta(), isHD: () => !!(meta() || {}).hd, wipe, checkMnemonic, checkKey,
-    locked: () => !S, pub: () => S.pub, hidden: () => !!S && !!S.pass, accounts: () => S.accounts, lock: () => { S = null; },
-    async unlock(pin, pass) { const p = await open(pin); S = build(p, pass); },
-    async create(words, pin) {
-      const mn = E.entropyToMnemonic(E.randomBytes(words === 24 ? 32 : 16)), p = { mnemonic: mn, names: {}, counts: {} };
-      await save(p, pin); S = build(p, ''); return mn;
+    exists: () => !!meta(), wipe, checkMnemonic, checkKey,
+    isHD: () => !!S && S.hd, locked: () => !S, pub: () => S.pub, hidden: () => !!S && !!S.pass,
+    accounts: () => S.accounts, wallets: () => S.wallets, walletId: () => S.wid, lock: () => { S = null; },
+    async unlock(pin, pass) {
+      const d = await open(pin);
+      if (pass && find(d, d.active).pk) throw new Error('Dompet aktif memakai private key. Kosongkan kata tambahan.');
+      S = build(d, d.active, pass);
     },
-    async importSeed(text, pin) { const p = { mnemonic: checkMnemonic(text), names: {}, counts: {} }; await save(p, pin); S = build(p, ''); },
-    async importKey(pk, pin) { const p = { pk: checkKey(pk), names: {} }; await save(p, pin); S = build(p, ''); },
-    async addAccount(pin) { const p = await open(pin); p.counts = p.counts || {}; p.counts[S.accounts[0].address.toLowerCase()] = S.accounts.length + 1; await commit(p, pin); },
-    async rename(pin, i, name) { const p = await open(pin); p.names = p.names || {}; p.names[S.accounts[i].address.toLowerCase()] = name.trim().slice(0, 24); await commit(p, pin); },
-    reveal: open,
-    async changePin(oldPin, newPin) { const p = await open(oldPin); await save(p, newPin); },
+    // Selalu MENAMBAH dompet, tidak pernah menimpa.
+    async addWallet(pin, secret, name) {
+      const first = !meta(), d = first ? { wallets: [] } : await open(pin);
+      const w = secret.pk ? { pk: checkKey(secret.pk) } : { mnemonic: checkMnemonic(secret.mnemonic) };
+      if (d.wallets.some(x => w.pk ? (x.pk || '').toLowerCase() === w.pk.toLowerCase() : x.mnemonic === w.mnemonic)) throw new Error('Dompet ini sudah ada di daftar');
+      Object.assign(w, { id: 'w' + Date.now(), name: clean(name || '') || `Dompet ${d.wallets.length + 1}`, names: {} });
+      d.wallets.push(w); d.active = w.id; await save(d, pin); S = build(d, w.id, '');
+    },
+    switchWallet: (pin, id) => edit(pin, () => id),
+    renameWallet: (pin, name) => edit(pin, (d, w) => { w.name = clean(name); }),
+    deleteWallet: pin => edit(pin, (d, w) => {
+      if (d.wallets.length < 2) throw new Error('Dompet terakhir tidak bisa dihapus');
+      d.wallets = d.wallets.filter(x => x !== w); return d.wallets[0].id;
+    }),
+    rename: (pin, i, name) => edit(pin, (d, w) => { (w.names = w.names || {})[S.accounts[i].address.toLowerCase()] = clean(name); }),
+    // Akun yang pernah dihapus dimunculkan lagi lebih dulu.
+    addAccount: pin => edit(pin, (d, w) => {
+      const gone = (w.removed || {})[S.first];
+      if (gone && gone.length) gone.shift();
+      else { w.counts = w.counts || {}; w.counts[S.first] = (w.counts[S.first] || 1) + 1; }
+    }),
+    deleteAccount: (pin, i) => edit(pin, (d, w) => {
+      if (S.accounts.length < 2) throw new Error('Akun terakhir tidak bisa dihapus');
+      w.removed = w.removed || {}; w.removed[S.first] = [...(w.removed[S.first] || []), S.accounts[i].i].sort((a, b) => a - b);
+    }),
+    reveal: secretOf,
+    async privateKey(pin, i) { return keyOf(await secretOf(pin), i); },
+    async changePin(oldPin, newPin) { await save(await open(oldPin), newPin); },
     // Kunci privat hanya hidup di dalam callback, lalu referensi dibuang.
     async withWallet(pin, i, fn) {
-      let p = await open(pin), w = new ethers.Wallet(p.pk || root(p, S.pass).derivePath(path(i)).privateKey);
+      let w = new ethers.Wallet(keyOf(await secretOf(pin), i));
       try { if (w.address !== S.accounts[i].address) throw new Error('Alamat tidak cocok dengan sesi'); return await fn(w); }
-      finally { p = null; w = null; }
+      finally { w = null; }
     }
   };
 })();
