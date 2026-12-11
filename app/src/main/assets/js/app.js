@@ -231,7 +231,7 @@ function settingsView() {
     + item('s5', 'Kelola Dompet', 'Tambah, ganti, ubah nama, atau hapus dompet') + item('s7', 'Lihat Private Key Akun Ini', 'Tampil 30 detik untuk akun yang sedang dipilih')
     + item('s6', 'Riwayat Tanda Tangan', 'Daftar transaksi Dompet Utama yang pernah ditandatangani')
     + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger');
-  $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString('id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
+  $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString(i18n.lang === 'en' ? 'en-US' : 'id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
   $('#s1').onclick = async () => { const o = await askPin('PIN lama'); if (!o) return; const n = await newPin(); if (!n) return;
     try { await Vault.changePin(o, n); toast('PIN diganti'); } catch (e) { e.message === 'WIPED' ? boot() : toast(e.message); } };
   $('#s2').onclick = () => withPin('PIN untuk melihat seed', async pin => {
