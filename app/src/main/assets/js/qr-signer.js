@@ -1,7 +1,7 @@
 // Parsing TX, dekoder anti-blind-signing, signing, dan QR (statis / animasi chunked).
 const QRS = (() => {
-  const U = ethers.utils, BN = ethers.BigNumber.from, CH = 450;
-  const CHAINS = { 97453: 'Sidra Chain', 1: 'Ethereum', 56: 'BNB Chain', 137: 'Polygon' };
+  const U = ethers.utils, BN = ethers.BigNumber.from, CH = 250;
+  const CHAINS = { 97453: 'Sidra Chain', 1: 'Ethereum', 56: 'BNB Chain', 137: 'Polygon', 42161: 'Arbitrum One', 8453: 'Base' };
   const MAXU = ethers.constants.MaxUint256.div(2);   // >= separuh MaxUint256 dianggap "tak terbatas"
   let timer = null, scanner = null, asm = {};
 
@@ -12,8 +12,8 @@ const QRS = (() => {
     const id = Math.random().toString(36).slice(2, 8), parts = text.match(new RegExp('[\\s\\S]{1,' + CH + '}', 'g')), n = parts.length;
     const box = document.createElement('div'), cap = document.createElement('div'); cap.className = 'dim'; el.append(box, cap);
     let i = 0;
-    const tick = () => { box.innerHTML = ''; draw(box, `SCV1|${id}|${i + 1}/${n}|${parts[i]}`); cap.textContent = `QR animasi ${i + 1}/${n}`; i = (i + 1) % n; };
-    tick(); timer = setInterval(tick, 800);
+    const tick = () => { box.innerHTML = ''; draw(box, `SCV1|${id}|${i + 1}/${n}|${parts[i]}`); cap.textContent = `Part ${i + 1}/${n}`; i = (i + 1) % n; };
+    tick(); timer = setInterval(tick, 250);
   }
   async function stop() {   // hentikan stream kamera sepenuhnya
     clearInterval(timer); const s = scanner; scanner = null;
@@ -21,8 +21,14 @@ const QRS = (() => {
     document.querySelectorAll('video').forEach(v => { if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); });
   }
   async function scan(onText, onProgress) {
-    await stop(); asm = {}; scanner = new Html5Qrcode('reader');
+    await stop(); asm = {}; let dec = new URLib.URDecoder(), done = false; scanner = new Html5Qrcode('reader');
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, txt => {
+      if (done) return;
+      if (/^ur:/i.test(txt)) {
+        dec.receivePart(txt.toLowerCase());
+        if (!dec.isComplete()) return onProgress && onProgress(`Memindai ${Math.round(dec.estimatedPercentComplete() * 100)}%`);
+        done = true; return onText(dec.isSuccess() ? dec.resultUR() : '');
+      }
       if (!txt.startsWith('SCV1|')) return onText(txt);
       const [, id, pos, ...rest] = txt.split('|'), [i, n] = pos.split('/').map(Number);
       const a = asm[id] = asm[id] || { n, p: {} }; a.p[i] = rest.join('|');
@@ -31,7 +37,51 @@ const QRS = (() => {
     }, () => {});
   }
 
+  function animate(el, enc) {
+    clearInterval(timer); el.innerHTML = '';
+    const box = document.createElement('div'), cap = document.createElement('div'), n = enc.fragmentsLength; el.append(box, cap);
+    let i = 0;
+    const tick = () => { box.innerHTML = ''; draw(box, enc.nextPart().toUpperCase()); cap.textContent = `Part ${(i++ % n) + 1}/${n}`; };
+    tick(); if (n > 1) timer = setInterval(tick, 250);
+  }
+  const buf = h => URLib.Buffer.from(U.arrayify(h));
+  function pairing(el, p) {
+    const path = new URLib.CryptoKeypath([44, 60, 0].map(index => new URLib.PathComponent({ index, hardened: true })), buf('0x' + p.fp.slice(2)), 3);
+    animate(el, new URLib.CryptoHDKey({ isMaster: false, key: buf(p.key), chainCode: buf(p.chain), origin: path,
+      parentFingerprint: buf(p.pfp), name: 'Sidra Cold Vault' }).toUREncoder(100));
+  }
+  function parseUR(ur) {
+    if (!ur || ur.type !== 'eth-sign-request') throw new Error('UR bukan eth-sign-request');
+    const q = URLib.EthSignRequest.fromCBOR(ur.cbor), data = q.getSignData(), type = q.getDataType();
+    const m = String(q.getDerivationPath()).match(/^(?:m\/)?44'\/60'\/0'\/0\/(\d+)$/);
+    if (!m) throw new Error('Jalur derivasi tidak didukung');
+    const base = { ur: true, index: +m[1], type, data, rid: q.getRequestId(), fp: q.getSourceFingerprint().toString('hex'), chainId: Number(q.getChainId()) || null };
+    if (type === 1 || type === 4) {
+      const t = U.parseTransaction(data), hex = v => v && v.toHexString();
+      return { ...base, kind: 'tx', tx: { to: t.to, value: hex(t.value), data: t.data, nonce: t.nonce, chainId: t.chainId || null,
+        gasLimit: hex(t.gasLimit), gasPrice: hex(t.gasPrice || t.maxFeePerGas) } };
+    }
+    if (type === 3) return { ...base, kind: 'msg', enc: 'hex', message: U.hexlify(data) + ' | teks: ' + new TextDecoder().decode(data) };
+    if (type === 2) return { ...base, kind: 'msg', enc: 'EIP-712, bisa berupa izin belanja token', message: data.toString('utf8') };
+    throw new Error('Tipe permintaan tidak dikenal');
+  }
+  function signUR(wallet, req) {
+    let digest;
+    if (req.type === 2) {
+      const d = JSON.parse(req.data.toString('utf8')), types = { ...d.types }; delete types.EIP712Domain;
+      if (U._TypedDataEncoder.getPrimaryType(types) !== d.primaryType) throw new Error('primaryType tidak cocok');
+      digest = U._TypedDataEncoder.hash(d.domain, types, d.message);
+    } else digest = req.type === 3 ? U.hashMessage(req.data) : U.keccak256(req.data);
+    const s = wallet._signingKey().signDigest(digest);
+    let v = s.v;
+    if (req.type === 4) v = s.recoveryParam;
+    if (req.type === 1 && req.tx.chainId) v = req.tx.chainId * 2 + 35 + s.recoveryParam;
+    const sig = URLib.Buffer.concat([buf(s.r), buf(s.s), buf(U.hexlify(v))]);
+    return new URLib.ETHSignature(sig, req.rid).toUREncoder(100);
+  }
+
   function parse(t) {
+    if (typeof t !== 'string') return parseUR(t);
     t = t.trim();
     if (t[0] === '{') {
       const o = JSON.parse(t);
@@ -61,7 +111,7 @@ const QRS = (() => {
     if (id == null) dangers.push('chainId tidak ada pada transaksi');
     else if (!net.sidra) warns.push(`Jaringan ${net.name} (Chain ID ${id}) bukan Sidra Chain`);
     if (tx.nonce == null || !(tx.gasLimit || tx.gas)) dangers.push('Nonce / gasLimit tidak ada, transaksi tidak lengkap');
-    const nat = net.sidra ? 'SDA' : (meta.nativeSymbol || 'koin native');
+    const nat = ({ 97453: 'SDA', 1: 'ETH', 56: 'BNB', 137: 'POL', 42161: 'ETH', 8453: 'ETH' })[id] || 'koin native';
     const data = (tx.data || tx.input || '0x').toLowerCase(), val = BN(tx.value || 0);
     const fee = U.formatEther(BN(tx.gasLimit || tx.gas || 0).mul(BN(tx.gasPrice || tx.maxFeePerGas || 0))) + ' ' + nat;
     const tok = v => { if (meta.decimals != null) return U.formatUnits(v, meta.decimals) + ' ' + (meta.symbol || 'token');
@@ -95,5 +145,5 @@ const QRS = (() => {
     const m = req.enc === 'hex' ? U.arrayify(req.message) : req.message;
     return JSON.stringify({ type: 'sidra-signature', v: 1, id: req.id || null, address: wallet.address, signature: await wallet.signMessage(m) });
   }
-  return { show, scan, stop, parse, describe, signTx, signMsg };
+  return { show, animate, pairing, signUR, scan, stop, parse, describe, signTx, signMsg };
 })();
