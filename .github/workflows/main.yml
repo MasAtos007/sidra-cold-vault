@@ -26,6 +26,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
       - name: Unduh pustaka offline ke assets/vendor
         run: |
           set -e
@@ -52,25 +57,12 @@ jobs:
           V="$PWD/app/src/main/assets/vendor"
           mkdir -p /tmp/ur && cd /tmp/ur
           npm i @ngraveio/bc-ur@1.1.13 @keystonehq/bc-ur-registry-eth@0.19.1 buffer@6.0.3 assert@2.1.0 process@0.11.10 esbuild@0.19.12
-          cat > e.js <<'JS'
-          export { URDecoder } from '@ngraveio/bc-ur';
-          export { CryptoHDKey, CryptoKeypath, PathComponent, EthSignRequest, ETHSignature } from '@keystonehq/bc-ur-registry-eth';
-          export { Buffer } from 'buffer';
-          JS
-          cat > shim.js <<'JS'
-          import { Buffer } from 'buffer';
-          import process from 'process/browser';
-          export { Buffer, process };
-          JS
+          printf '%s\n' "export { URDecoder } from '@ngraveio/bc-ur';" "export { CryptoHDKey, CryptoKeypath, PathComponent, EthSignRequest, ETHSignature } from '@keystonehq/bc-ur-registry-eth';" "export { Buffer } from 'buffer';" > e.js
+          printf '%s\n' "import { Buffer } from 'buffer';" "import process from 'process/browser';" "export { Buffer, process };" > shim.js
           npx esbuild e.js --bundle --minify --format=iife --global-name=URLib --inject:shim.js --define:global=globalThis --outfile="$V/ur.min.js"
-          cat > t.js <<'JS'
-          const L = new Function(require('fs').readFileSync(process.argv[2], 'utf8') + ';return URLib')();
-          const b = n => L.Buffer.alloc(n, 2);
-          const path = new L.CryptoKeypath([new L.PathComponent({ index: 44, hardened: true })], b(4), 1);
-          const ur = new L.CryptoHDKey({ isMaster: false, key: b(33), chainCode: b(32), origin: path, parentFingerprint: b(4) }).toUREncoder(100).nextPart();
-          if (!ur.startsWith('ur:crypto-hdkey/')) throw new Error('UR tidak valid: ' + ur);
-          JS
+          printf '%s\n' "const L = new Function(require('fs').readFileSync(process.argv[2], 'utf8') + ';return URLib')();" "const b = n => L.Buffer.alloc(n, 2);" "const path = new L.CryptoKeypath([new L.PathComponent({ index: 44, hardened: true })], b(4), 1);" "const ur = new L.CryptoHDKey({ isMaster: false, key: b(33), chainCode: b(32), origin: path, parentFingerprint: b(4) }).toUREncoder(100).nextPart();" "if (!ur.startsWith('ur:crypto-hdkey/')) throw new Error('UR tidak valid: ' + ur);" > t.js
           node t.js "$V/ur.min.js"
+          test -s "$V/ur.min.js"
 
       - name: Setup Gradle 8.4
         uses: gradle/actions/setup-gradle@v4
