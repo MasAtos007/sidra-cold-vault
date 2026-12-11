@@ -99,16 +99,24 @@ function go(t) {
 }
 
 // ---------- Vault ----------
+const NETS = [[97453, 'Sidra Chain', 'SDA', '#1f7a5a'], [1, 'Ethereum', 'ETH', '#5b67b7'], [56, 'BNB Smart Chain', 'BNB', '#8a6d12'],
+  [137, 'Polygon', 'POL', '#7442c8'], [42161, 'Arbitrum One', 'ARB', '#24689c'], [8453, 'Base', 'BASE', '#2151d1']];
+const icon = n => `<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="${n[3]}"/><text x="19" y="23" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${n[2]}</text></svg>`;
 function vaultView() {
   const a = Vault.accounts(); if (sel >= a.length) sel = 0; const cur = a[sel];
   root.innerHTML = `<h2>Vault ${Vault.hidden() ? '<span class="chip warnc">Hidden vault</span>' : ''}</h2>
   <div class="list">${a.map((x, i) => `<button class="acct ${i === sel ? 'active' : ''}" data-i="${i}"><b>${esc(x.name)}</b><code>${x.address}</code></button>`).join('')}</div>
   <div class="row"><button class="ghost sm" id="rn">Ganti nama akun</button>${Vault.isHD() ? '<button class="ghost sm" id="add">+ Tambah Akun Baru</button>' : ''}</div>
-  <div class="card qrcard"><div class="dim">Pairing ke aplikasi watch-only (Sidra Chain, SDA)</div><div id="qr"></div>${addrHtml(cur.address)}
-  <div class="seg" style="margin-top:12px"><button id="q1" class="active">QR JSON Watch-Only</button><button id="q2">QR Alamat Polos</button></div></div>`;
-  const q = j => { $('#q1').classList.toggle('active', j); $('#q2').classList.toggle('active', !j);
-    QRS.show($('#qr'), j ? JSON.stringify({ type: 'sidra-watch-only', chainId: 97453, address: cur.address, name: cur.name }) : cur.address); };
-  q(true); $('#q1').onclick = () => q(true); $('#q2').onclick = () => q(false);
+  <div class="card qrcard"><div class="seg"><button id="q0">MetaMask / Rabby</button><button id="q2">Alamat 0x</button><button id="q1">Sidra JSON</button></div><div class="dim" id="hint"></div><div id="qr"></div>${addrHtml(cur.address)}
+</div><h3 class="nh">Jaringan</h3><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
+  const q = m => { [0, 1, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
+    $('#hint').textContent = ['Connect Hardware Wallet > QR-based', 'Watch-only SidraWallet', 'Alamat terima'][m];
+    if (m === 0) { if (!Vault.isHD()) { $('#qr').textContent = 'Butuh vault seed phrase'; return QRS.stop(); } return QRS.pairing($('#qr'), Vault.pub()); }
+    QRS.show($('#qr'), m === 1 ? JSON.stringify({ type: 'sidra-watch-only', chainId: 97453, address: cur.address, name: cur.name }) : cur.address); };
+  q(Vault.isHD() ? 0 : 2); [0, 1, 2].forEach(i => $('#q' + i).onclick = () => q(i));
+  root.querySelectorAll('.net').forEach(b => b.onclick = () => { const n = NETS[b.dataset.n];
+    ask(n[1], `<p>Chain ID ${n[0]}, simbol ${n[2]}</p><div class="qrcard"><div id="nq" class="qrbox"></div></div>${addrHtml(cur.address)}`, 'Selesai', null,
+      s => new QRCode(s.querySelector('#nq'), { text: cur.address, width: 220, height: 220 }), 'Tutup'); });
   root.querySelectorAll('.acct').forEach(b => b.onclick = () => { sel = +b.dataset.i; vaultView(); });
   $('#rn').onclick = async () => { const v = await ask('Ganti nama akun', `<input id="nm" maxlength="24" value="${esc(cur.name)}" placeholder="mis. Tabungan Utama">`, 'Simpan', v => v.nm.trim() ? '' : 'Nama tidak boleh kosong');
     if (v) withPin('PIN untuk menyimpan nama', async pin => { await Vault.rename(pin, sel, v.nm); vaultView(); }); };
@@ -122,7 +130,10 @@ function scanView() {
     .catch(e => toast('Kamera gagal: ' + e));
 }
 function review(req) {
-  const a = Vault.accounts(); const idx = req.from ? a.findIndex(x => x.address.toLowerCase() === req.from.toLowerCase()) : sel;
+  const a = Vault.accounts();
+  if (req.ur && (!Vault.isHD() || req.fp !== Vault.pub().fp.slice(2))) { toast('Permintaan ini untuk dompet lain'); return scanView(); }
+  if (req.ur && req.kind === 'tx' && req.chainId !== req.tx.chainId) { toast('Chain ID tidak konsisten'); return scanView(); }
+  const idx = req.ur ? (req.index < a.length ? req.index : -1) : req.from ? a.findIndex(x => x.address.toLowerCase() === req.from.toLowerCase()) : sel;
   if (idx < 0) { toast('Alamat pengirim tidak ada di vault yang sedang terbuka'); return scanView(); }
   const kv = (k, v) => `<div class="kv"><b>${k}</b>${v}</div>`, mono = v => `<code>${esc(v)}</code>`;
   let html = `<h2>${req.kind === 'tx' ? 'Verifikasi transaksi' : 'Verifikasi pesan'}</h2>`, danger = [];
@@ -139,18 +150,23 @@ function review(req) {
   $('#sg').onclick = async () => {
     if (danger.length && !await ask('Peringatan keamanan', `<div class="warn">${danger.map(esc).join('<br>')}</div>`, 'Tetap tanda tangani', null, null, 'Batal')) return;
     withPin('Masukkan PIN untuk menandatangani', async pin => {
-      const out = await Vault.withWallet(pin, idx, w => req.kind === 'tx' ? QRS.signTx(w, req) : QRS.signMsg(w, req));
+      const out = await Vault.withWallet(pin, idx, w => req.ur ? QRS.signUR(w, req) : req.kind === 'tx' ? QRS.signTx(w, req) : QRS.signMsg(w, req));
       root.innerHTML = `<h2>${req.kind === 'tx' ? 'Signed TX' : 'Signature'}</h2><div class="card qrcard"><div id="qr"></div><p class="dim">Pindai dengan HP online untuk broadcast / verifikasi.</p></div><button class="big" id="dn">Selesai</button>`;
-      QRS.show($('#qr'), out); $('#dn').onclick = scanView;
+      req.ur ? QRS.animate($('#qr'), out) : QRS.show($('#qr'), out);
+      // Hidden vault sengaja tidak dicatat agar keberadaannya tidak terungkap
+      if (req.kind === 'tx' && !Vault.hidden()) { const d = QRS.describe(req.tx, req.meta);
+        localStorage.setItem('cv_hist', JSON.stringify([{ t: Date.now(), c: d.net.id, to: d.recipient, v: d.amount }, ...history_()].slice(0, 50))); } $('#dn').onclick = scanView;
     });
   };
 }
 
 // ---------- Settings ----------
+const history_ = () => JSON.parse(localStorage.getItem('cv_hist') || '[]');
 function settingsView() {
   root.innerHTML = `<h2>Settings</h2><button class="big ghost" id="s1">Ganti PIN</button><button class="big ghost" id="s2">Lihat & Verifikasi Seed Phrase</button>
   <button class="big ghost" id="s3">Buka Hidden Vault (passphrase)</button>${Vault.hidden() ? '<button class="big ghost" id="s3b">Kembali ke dompet utama</button>' : ''}
-  <button class="big ghost" id="s5">Tambah / Pulihkan Dompet</button><button class="big danger" id="s4">Factory reset / hapus vault</button>`;
+  <button class="big ghost" id="s5">Tambah / Pulihkan Dompet</button><button class="big ghost" id="s6">Riwayat Tanda Tangan</button><button class="big danger" id="s4">Factory reset / hapus vault</button>`;
+  $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString('id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
   $('#s1').onclick = async () => { const o = await askPin('PIN lama'); if (!o) return; const n = await newPin(); if (!n) return;
     try { await Vault.changePin(o, n); toast('PIN diganti'); } catch (e) { e.message === 'WIPED' ? boot() : toast(e.message); } };
   $('#s2').onclick = () => withPin('PIN untuk melihat seed', async pin => {
