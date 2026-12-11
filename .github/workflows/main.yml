@@ -1,40 +1,145 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build Sidra Cold Vault APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - uses: gradle/actions/setup-gradle@v3
-        with: { gradle-version: '8.7' }
-      - name: Vendor JS
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cek struktur repositori
         run: |
-          V=$PWD/app/src/main/assets/vendor; mkdir -p $V /tmp/v; cd /tmp/v
-          npm i ethers@5.7.2 qrcodejs@1.0.0 html5-qrcode@2.3.8 @ngraveio/bc-ur@1.1.13 @keystonehq/bc-ur-registry-eth@0.19.1 buffer@6.0.3 esbuild@0.19.12
-          cp node_modules/ethers/dist/ethers.umd.min.js node_modules/qrcodejs/qrcode.min.js node_modules/html5-qrcode/html5-qrcode.min.js $V/
+          test -f app/build.gradle || { echo "::error::app/build.gradle tidak ada di root repo. Folder app/ harus di root, bukan di dalam sub-folder."; exit 1; }
+          test -f settings.gradle || { echo "::error::settings.gradle tidak ada di root repo."; exit 1; }
+          test -f app/src/main/assets/index.html || { echo "::error::index.html tidak ditemukan."; exit 1; }
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Unduh pustaka offline ke assets/vendor
+        run: |
+          set -e
+          V=app/src/main/assets/vendor
+          mkdir -p "$V"
+          curl -fL --retry 3 -o "$V/ethers.umd.min.js" "https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"
+          curl -fL --retry 3 -o "$V/qrcode.min.js" "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"
+          curl -fL --retry 3 -o "$V/html5-qrcode.min.js" "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"
+          for f in ethers.umd.min.js qrcode.min.js html5-qrcode.min.js; do
+            test -s "$V/$f" || { echo "::error::$f gagal diunduh atau berukuran 0 byte"; exit 1; }
+            grep -q "vendor/$f" app/src/main/assets/index.html || { echo "::error::index.html tidak memuat vendor/$f"; exit 1; }
+          done
+          ls -l "$V"
+          sha256sum "$V"/*
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Bundel pustaka UR (EIP-4527)
+        run: |
+          set -e
+          V="$PWD/app/src/main/assets/vendor"
+          mkdir -p /tmp/ur && cd /tmp/ur
+          npm i @ngraveio/bc-ur@1.1.13 @keystonehq/bc-ur-registry-eth@0.19.1 buffer@6.0.3 assert@2.1.0 process@0.11.10 esbuild@0.19.12
           cat > e.js <<'JS'
           export { URDecoder } from '@ngraveio/bc-ur';
           export { CryptoHDKey, CryptoKeypath, PathComponent, EthSignRequest, ETHSignature } from '@keystonehq/bc-ur-registry-eth';
           export { Buffer } from 'buffer';
           JS
-          echo "import {Buffer} from 'buffer'; export {Buffer};" > shim.js
-          npx esbuild e.js --bundle --minify --format=iife --global-name=URLib --inject:shim.js --define:global=globalThis --outfile=$V/ur.min.js
-      - name: Siapkan proyek Gradle & keystore
-        env: { KS: '${{ secrets.KEYSTORE_BASE64 }}' }
+          cat > shim.js <<'JS'
+          import { Buffer } from 'buffer';
+          import process from 'process/browser';
+          export { Buffer, process };
+          JS
+          npx esbuild e.js --bundle --minify --format=iife --global-name=URLib --inject:shim.js --define:global=globalThis --outfile="$V/ur.min.js"
+          cat > t.js <<'JS'
+          const L = new Function(require('fs').readFileSync(process.argv[2], 'utf8') + ';return URLib')();
+          const b = n => L.Buffer.alloc(n, 2);
+          const path = new L.CryptoKeypath([new L.PathComponent({ index: 44, hardened: true })], b(4), 1);
+          const ur = new L.CryptoHDKey({ isMaster: false, key: b(33), chainCode: b(32), origin: path, parentFingerprint: b(4) }).toUREncoder(100).nextPart();
+          if (!ur.startsWith('ur:crypto-hdkey/')) throw new Error('UR tidak valid: ' + ur);
+          JS
+          node t.js "$V/ur.min.js"
+
+      - name: Setup Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Tentukan mode build
+        id: mode
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          [ -f settings.gradle ] || printf "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\ninclude ':app'\n" > settings.gradle
-          [ -f build.gradle ] || echo "plugins { id 'com.android.application' version '8.5.2' apply false }" > build.gradle
-          [ -f gradle.properties ] || echo "android.useAndroidX=true" > gradle.properties
-          [ -z "$KS" ] || echo "$KS" | base64 -d > app/sidrawallet.jks
-      - name: Build
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::KEYSTORE_BASE64 diatur, tetapi KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD belum lengkap."
+              exit 1
+            fi
+            echo "$KEYSTORE_BASE64" | base64 -d > app/sidrawallet.jks
+            test -s app/sidrawallet.jks || { echo "::error::Decode keystore gagal (KEYSTORE_BASE64 tidak valid)."; exit 1; }
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::KEYSTORE_BASE64 kosong, build beralih ke mode debug."
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build release (signed)
+        if: steps.mode.outputs.mode == 'release'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: if [ -f app/sidrawallet.jks ]; then gradle assembleRelease; else gradle assembleDebug; fi
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: app/build/outputs/apk/**/*.apk }
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Build debug
+        if: steps.mode.outputs.mode == 'debug'
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Siapkan release-output
+        run: |
+          mkdir -p release-output
+          APK=$(find "app/build/outputs/apk/${{ steps.mode.outputs.mode }}" -name '*.apk' | head -n 1)
+          test -n "$APK" || { echo "::error::File APK tidak ditemukan."; exit 1; }
+          cp "$APK" "release-output/SidraColdVault-v${{ github.run_number }}.apk"
+          ls -l release-output
+
+      - name: Upload ke Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SidraColdVault-v${{ github.run_number }}
+          path: release-output/*.apk
+          if-no-files-found: error
+
+      - name: Buat GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Sidra Cold Vault v${{ github.run_number }} (${{ steps.mode.outputs.mode }})
+          files: release-output/*.apk
+          prerelease: ${{ steps.mode.outputs.mode == 'debug' }}
+          generate_release_notes: true
+
+      - name: Upload laporan build (jika gagal)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            app/build/reports
+            app/build/outputs/logs
+          if-no-files-found: ignore
