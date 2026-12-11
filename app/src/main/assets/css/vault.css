@@ -62,5 +62,17 @@ body{height:100vh;height:100dvh;padding:calc(8px + env(safe-area-inset-top)) 8px
 .dpad .up{left:33%;top:3%}.dpad .down{left:33%;bottom:3%}.dpad .left{top:33%;left:3%}.dpad .right{top:33%;right:3%}
 #keypad .dpad .left,#keypad .dpad .right{width:30%;height:34%}
 #keypad .dpad .ok{left:29%;top:29%;width:42%;height:42%;border-radius:50%;font-size:12px;line-height:1.2;color:#042a27;background:radial-gradient(circle at 35% 30%,#6ff5e0,#14a99a);box-shadow:0 0 14px #2ee6d088,0 3px 0 #0b5c54}
-.kfocus{outline:3px solid #2ee6d0!important;outline-offset:1px}
+
 @media (max-height:480px){#keypad{display:none}}
+/* Layar ringkas anti-terpotong */
+#oled-screen,#oled-screen *{box-sizing:border-box}#oled-screen{overflow:hidden;font-size:clamp(.8rem,3.5vw,.95rem)}
+#oled-screen main{overflow-y:auto;overflow-x:hidden;padding:4px 8px 24px}#oled-screen h2{font-size:1.1rem;margin:4px 0 8px}#oled-screen h3{font-size:1rem;margin-bottom:6px}
+#oled-screen button{min-height:2.4rem;padding:.4rem .6rem;max-width:100%}#oled-screen .big{font-size:.95rem;margin-top:6px}#oled-screen .dim,#oled-screen .guide,#oled-screen .menu small{font-size:.8rem}
+#oled-screen input,#oled-screen textarea,#oled-screen select{width:100%;max-width:100%;padding:.5rem;margin:4px 0}#oled-screen textarea{min-height:4.5rem}
+#oled-screen .card{padding:8px;margin-top:6px}#oled-screen .row{flex-wrap:wrap;margin-top:6px}#oled-screen code{word-break:break-all}
+#oled-screen #modal{position:absolute;inset:0;align-items:stretch}#oled-screen .sheet{width:100%;height:100%;max-height:100%;overflow-y:auto;overflow-x:hidden;border-radius:0;padding:10px 10px 24px}
+#oled-screen #qr,#oled-screen .qrbox{padding:8px;margin:6px auto}
+#oled-screen #qr img,#oled-screen #qr canvas,#oled-screen .qrbox img,#oled-screen .qrbox canvas{width:145px;height:145px}
+#oled-screen .signed #qr img,#oled-screen .signed #qr canvas{width:min(220px,62vw);height:min(220px,62vw)}
+#keypad .col{display:flex;flex-direction:column;gap:12px}#keypad .hw{width:min(19vw,78px);height:min(18vw,9vh,62px);font-size:10px;gap:0}#keypad .hw span{font-size:16px;line-height:1.1}#keypad .hw svg{width:18px;height:18px}
+.dpad-focus{outline:2px solid #2ee6d0!important;outline-offset:-2px;box-shadow:0 0 10px #2ee6d0!important}
