@@ -89,6 +89,9 @@ body{height:100vh;height:100svh;min-height:560px;overflow:hidden}
 @keyframes blink{50%{opacity:.15}}
 #screen-off,#boot-screen{position:absolute;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#050608;border-radius:12px;padding:20px}
 #screen-off{display:flex}#boot-screen{display:none}#off-hint{color:#4b505a;font-size:.8rem}
+/* Indikator bahasa (posisi seperti v96, tidak bisa diklik; ganti bahasa lewat tombol virtual LANG) */
+.langbtn{flex:none;min-height:0!important;padding:4px 8px!important;font-size:11px!important;border-radius:99px;background:none;color:var(--tx);border:1px solid var(--line)}
+#langind{pointer-events:none;user-select:none;-webkit-user-select:none}
 #boot-screen h1{font-size:1.15rem;letter-spacing:.14em;margin:10px 0 4px;color:#e8ecf2}#boot-screen p{color:#7d8591;font-size:.75rem;margin:0 0 16px}
 #boot-logo-slot{min-height:54px;display:grid;place-items:center}#boot-logo-slot img{max-width:96px;max-height:64px}
 #boot-screen .bar{width:62%;height:4px;border-radius:4px;background:#1b1f26;overflow:hidden}#boot-screen .bar i{display:block;height:100%;width:0;background:#2ee6d0;animation:fill 1.6s ease-out forwards}
