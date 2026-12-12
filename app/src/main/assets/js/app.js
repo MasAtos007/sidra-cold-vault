@@ -398,7 +398,7 @@ const keys = {
     if (open_('scan')) $('#go').click();
   }
 };
-{ const lb = $('#lang'); lb.addEventListener('pointerdown', () => navigator.vibrate?.(25)); lb.addEventListener('click', e => { if (power !== 'on') e.stopImmediatePropagation(); }, true); }
+{ const lb = $('#lang'); lb.addEventListener('pointerdown', () => navigator.vibrate?.(25)); }
 document.querySelectorAll('#keypad [data-k]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); navigator.vibrate?.(25); });
   b.onclick = () => { if (power !== 'on' && b.dataset.k !== 'power') return; keys[b.dataset.k](); };
