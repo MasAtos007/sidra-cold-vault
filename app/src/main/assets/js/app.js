@@ -1,5 +1,34 @@
 const $ = s => document.querySelector(s), root = $('#main');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// ---------- sidik jari (jembatan native SidraBio; hanya ada di APK, di browser semua fungsi ini no-op) ----------
+// PIN dibungkus kunci Android Keystore yang hanya terbuka oleh sidik jari. Salah sidik jari TIDAK dihitung sebagai PIN salah.
+const Bio = (() => {
+  const nat = window.SidraBio, wait = {};
+  window.__bio = (id, ok, data) => { const w = wait[id]; if (!w) return; delete wait[id]; ok ? w.res(data) : w.rej(new Error(data)); };
+  const call = (act, arg = '') => new Promise((res, rej) => {
+    if (!nat) return rej(new Error('UNAVAILABLE'));
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => (b % 36).toString(36)).join('');
+    wait[id] = { res, rej };
+    try { nat[act](id, arg); } catch (e) { delete wait[id]; rej(new Error('UNAVAILABLE')); }
+  });
+  const sync = f => { try { return !!nat && !!f(); } catch (e) { return false; } };
+  return {
+    supported: () => sync(() => nat.supported()), enabled: () => sync(() => nat.enabled()),
+    enroll: pin => call('enroll', pin), unlock: () => call('unlock'),
+    disable: () => { try { nat && nat.disable(); } catch (e) {} }
+  };
+})();
+const bioMsg = e => ({ CANCEL: '', LOCKOUT: 'Terlalu banyak percobaan. Coba lagi nanti atau pakai PIN', INVALIDATED: 'Sidik jari berubah. Aktifkan ulang di Settings', NOT_ENABLED: 'Sidik jari berubah. Aktifkan ulang di Settings',
+  UNAVAILABLE: 'Sidik jari belum didaftarkan di HP atau tidak didukung' }[e.message] ?? 'Sidik jari gagal, pakai PIN');
+const FP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>';
+// Tawarkan sekali saja setelah PIN terbukti benar
+async function offerBio(pin) {
+  if (!Bio.supported() || Bio.enabled() || localStorage.getItem('cv_bioask')) return;
+  localStorage.setItem('cv_bioask', '1');
+  const ok = await ask('Aktifkan sidik jari?', '<p class="dim">Buka vault dan konfirmasi PIN dengan sidik jari, tanpa mengetik. PIN tetap menjadi cadangan.</p>', 'Aktifkan', null, null, 'Nanti');
+  if (!ok) return;
+  try { await Bio.enroll(pin); toast('Sidik jari aktif ✓'); } catch (e) { const m = bioMsg(e); m && toast(m); }
+}
 let tab = 'vault', sel = 0, hiddenAt = 0, idle = null, pageBack = null, pendingMnemonic = null; // seed baru, hanya di memori
 const PP_GUIDE = `<div class="guide"><b>Panduan kata ke-13 / ke-25</b><ul><li>Cukup ketik 1 kata sandi tambahan saja (tidak perlu mengetik ulang 12 kata utama).</li><li>Biarkan KOSONG untuk membuka Dompet Utama.</li><li>Berlaku untuk dompet seed yang sedang aktif. Jika diisi kata tambahan, alamat dompet (0x...) akan otomatis berubah menjadi Dompet Rahasia terpisah. Pastikan tidak salah huruf besar/kecil atau spasi karena salah 1 karakter akan membuka alamat kosong yang berbeda.</li></ul></div>`;
 
@@ -54,12 +83,18 @@ function boot() {
     <details><summary>Kata ke-13 / ke-25 (opsional)</summary>${PP_GUIDE}<input id="pp" type="text" autocomplete="off" autocapitalize="none" placeholder="Kosongkan untuk Dompet Utama"></details>
     <button class="big" id="un">Buka vault</button><div class="err" id="e"></div></div>`;
   const go = async () => {
-    try { await Vault.unlock($('#pin').value, $('#pp').value); }
-    catch (e) { if (e.message === 'WIPED') return boot(); $('#e').textContent = /^\d{6}$/.test($('#pin').value) ? e.message : 'PIN harus 6 digit angka'; $('#pin').value = ''; $('#pin').dispatchEvent(new Event('input')); return; }
-    sel = 0; main();
+    const pe = $('#pin'), viaBio = !!pe.dataset.bio, pin = pe.value;
+    try { await Vault.unlock(pin, $('#pp').value); }
+    catch (e) {
+      if (e.message === 'WIPED') return boot();
+      if (viaBio && /^PIN salah/.test(e.message)) { Bio.disable(); toast('Sidik jari dinonaktifkan: PIN tersimpan tidak cocok. Masukkan PIN.'); return boot(); }
+      $('#e').textContent = /^\d{6}$/.test(pin) ? e.message : 'PIN harus 6 digit angka'; pe.value = ''; delete pe.dataset.bio; pe.dispatchEvent(new Event('input')); return;
+    }
+    sel = 0; main(); offerBio(pin);
   };
   numpad(root);
   $('#un').onclick = go; $('#pin').onkeydown = e => e.key === 'Enter' && go();
+  if (Bio.enabled() && !document.hidden) setTimeout(() => { const k = root.querySelector('.biokey'); k && k.isConnected && k.click(); }, 300);   // prompt otomatis; batal = tetap di layar PIN
 }
 function onboarding(cancelable) {
   QRS.stop();
@@ -71,7 +106,7 @@ function onboarding(cancelable) {
     const p = await askPin('Masukkan PIN Anda');
     return p && await attempt(async () => { await Vault.reveal(p); return p; });
   };
-  const store = (pin, secret, name) => attempt(async () => { await Vault.addWallet(pin, secret, name); sel = 0; main(); });
+  const store = (pin, secret, name) => attempt(async () => { await Vault.addWallet(pin, secret, name); sel = 0; main(); offerBio(pin); });
   $('#cw').onclick = async () => {
     const name = $('#wn').value;
     const w = await ask('Jumlah kata seed', '<div class="seg"><button type="button" class="active" data-w="12">12 kata</button><button type="button" data-w="24">24 kata</button></div><input id="words" type="hidden" value="12">', 'Lanjut', null, s => segs(s, 'data-w', 'words'));
@@ -266,6 +301,7 @@ const history_ = () => JSON.parse(localStorage.getItem('cv_hist') || '[]');
 function settingsView() {
   const item = (id, t, d, c = 'ghost') => `<button class="big menu ${c}" id="${id}">${t}<small>${d}</small></button>`;
   root.innerHTML = '<h2>Settings</h2>' + item('s1', 'Ganti PIN', 'Ubah 6 angka untuk membuka aplikasi')
+    + (Bio.supported() ? item('s8', Bio.enabled() ? 'Sidik Jari: AKTIF' : 'Sidik Jari: NONAKTIF', Bio.enabled() ? 'Ketuk untuk menonaktifkan' : 'Buka vault tanpa mengetik PIN') : '')
     + item('s2', 'Lihat & Verifikasi Frasa', 'Cek ulang catatan kata pemulihan Anda')
     + item('s3', 'Buka Hidden Vault', 'Masuk ke dompet rahasia dengan kata tambahan')
     + (Vault.hidden() ? item('s3b', 'Kembali ke Dompet Utama', 'Keluar dari dompet rahasia') : '')
@@ -274,7 +310,17 @@ function settingsView() {
     + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger') + '<p class="byline">Sidra Cold Vault · by atos</p>';
   $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString(i18n.lang === 'en' ? 'en-US' : 'id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
   $('#s1').onclick = async () => { const o = await askPin('PIN lama'); if (!o) return; const n = await newPin(); if (!n) return;
-    try { await Vault.changePin(o, n); toast('PIN diganti'); } catch (e) { e.message === 'WIPED' ? boot() : toast(e.message); } };
+    try { await Vault.changePin(o, n); } catch (e) { return e.message === 'WIPED' ? boot() : toast(e.message); }
+    if (!Bio.enabled()) return toast('PIN diganti');
+    try { await Bio.enroll(n); toast('PIN diganti, sidik jari diperbarui'); } catch (e) { Bio.disable(); toast('PIN diganti. Sidik jari dinonaktifkan, aktifkan ulang di Settings'); } };
+  const s8 = $('#s8'); if (s8) s8.onclick = () => {
+    if (Bio.enabled()) { Bio.disable(); toast('Sidik jari dinonaktifkan'); return settingsView(); }
+    withPin('PIN untuk mengaktifkan sidik jari', async pin => {
+      await Vault.reveal(pin);
+      try { await Bio.enroll(pin); toast('Sidik jari aktif ✓'); } catch (e) { const m = bioMsg(e); m && toast(m); }
+      settingsView();
+    });
+  };
   $('#s2').onclick = () => withPin('PIN untuk melihat seed', async pin => {
     const p = await Vault.reveal(pin);
     if (!p.mnemonic) { await ask('Private key', `<code>${esc(p.pk)}</code>`, 'Tutup', null, null, 'Batal'); return; }
@@ -352,6 +398,7 @@ const keys = {
     if (open_('scan')) $('#go').click();
   }
 };
+{ const lb = $('#lang'); lb.addEventListener('pointerdown', () => navigator.vibrate?.(25)); lb.addEventListener('click', e => { if (power !== 'on') e.stopImmediatePropagation(); }, true); }
 document.querySelectorAll('#keypad [data-k]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); navigator.vibrate?.(25); });
   b.onclick = () => { if (power !== 'on' && b.dataset.k !== 'power') return; keys[b.dataset.k](); };
@@ -371,9 +418,10 @@ const pinsFull = box => { const p = [...box.querySelectorAll('input[data-pin]')]
 function numpad(box) {
   const pins = [...box.querySelectorAll('input[data-pin]')]; if (!pins.length) return;
   let active = 0;
+  const useBio = pins.length === 1 && Bio.enabled();   // layar 1 PIN (buka vault / konfirmasi): ✓ OK diganti sidik jari, tombol Lanjut/Buka tetap ada
   const rows = pins.map((p, n) => {
     const row = document.createElement('div'); row.className = 'pinrow'; p.after(row);
-    row.onclick = () => { active = n; p.value = ''; render(); };
+    row.onclick = () => { active = n; p.value = ''; delete p.dataset.bio; render(); };
     return row;
   });
   const render = () => rows.forEach((row, n) => {
@@ -381,10 +429,20 @@ function numpad(box) {
     row.innerHTML = `<small>${pins[n].dataset.pin}</small><div>${[0, 1, 2, 3, 4, 5].map(i => `<i>${i < pins[n].value.length ? '•' : ''}</i>`).join('')}</div>`;
   });
   const pad = document.createElement('div'); pad.className = 'numpad';
-  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫ Hapus', '0', '✓ OK'].map(k => `<button type="button" class="ghost numkey">${k}</button>`).join('');
+  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫ Hapus', '0', useBio ? 'BIO' : '✓ OK'].map(k => k === 'BIO'
+    ? `<button type="button" class="ghost numkey biokey" aria-label="Sidik jari">${FP_SVG}</button>` : `<button type="button" class="ghost numkey">${k}</button>`).join('');
   rows[rows.length - 1].after(pad);
+  const bioFill = async () => {
+    try {
+      const pin = await Bio.unlock();
+      if (!box.isConnected) return;                      // layar sudah berganti selagi menunggu sidik jari
+      pins[0].value = pin; pins[0].dataset.bio = '1'; active = 0; render();
+      (box.querySelector('[data-ok]') || box.querySelector('#un')).click();
+    } catch (e) { const m = bioMsg(e); m && box.isConnected && toast(m); }
+  };
   pad.querySelectorAll('button').forEach(b => b.onclick = () => {
-    const k = b.textContent, p = pins[active];
+    if (b.classList.contains('biokey')) return bioFill();
+    const k = b.textContent, p = pins[active]; delete p.dataset.bio;
     if (k[0] === '✓') {
       if (!pinsFull(box)) return toast('PIN belum 6 digit');
       return (box.querySelector('[data-ok]') || box.querySelector('#un')).click();
