@@ -58,6 +58,7 @@ final class BioBridge {
     private final Executor ui;
     private final boolean idn;
     private CancellationSignal running;
+    private long runningSince;
 
     BioBridge(Activity act, WebView web) {
         this.act = act;
@@ -120,6 +121,8 @@ final class BioBridge {
         act.runOnUiThread(() -> {
             String u = web.getUrl();
             if (u == null || !u.startsWith(ORIGIN)) { reply(id, false, "DENIED"); return; }
+            // Prompt biometrik (terutama sensor di bawah layar) hanya tampil bila jendela app sudah fokus
+            if (!act.hasWindowFocus()) { web.postDelayed(r, 450); return; }
             r.run();
         });
     }
@@ -170,14 +173,19 @@ final class BioBridge {
             wipeLocal();                       // sidik jari baru didaftarkan / kunci rusak: harus aktifkan ulang
             reply(id, false, "INVALIDATED");
         } catch (Exception e) {
-            reply(id, false, "FAILED");
+            running = null;
+            reply(id, false, "FAILED_" + e.getClass().getSimpleName());
         }
     }
 
     private void prompt(final String id, Cipher cipher, String title, String sub, final Done done, final boolean wipeOnFail) {
+        // Jangan batalkan prompt yang sedang tampil lalu buka lagi (balapan ini membuat prompt baru
+        // langsung ditutup sistem di sebagian HP). Prompt yang sedang tampil akan menjawab sendiri.
+        if (running != null && System.currentTimeMillis() - runningSince < 30000) { reply(id, false, "CANCEL"); return; }
         if (running != null) running.cancel();
         final CancellationSignal cs = new CancellationSignal();
         running = cs;
+        runningSince = System.currentTimeMillis();
         BiometricPrompt.Builder b = new BiometricPrompt.Builder(act)
                 .setTitle(title)
                 .setSubtitle(sub)
@@ -203,7 +211,7 @@ final class BioBridge {
                                 || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED) c = "CANCEL";
                         else if (code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT
                                 || code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT) c = "LOCKOUT";
-                        else c = "FAILED";
+                        else c = "FAILED_" + code;     // kode error ikut dikirim agar mudah didiagnosis
                         fail(id, c, wipeOnFail);
                     }
                 });
