@@ -99,3 +99,5 @@ body{height:100vh;height:100svh;min-height:560px;overflow:hidden}
 #keypad .power{color:#7dffb8}#keypad .power svg{filter:drop-shadow(0 0 4px #00ff88)}
 .dpad{--d:min(46vw,190px,25svh)}#keypad .dpad .left,#keypad .dpad .right{font-size:10px;font-weight:700}
 .langbtn{flex:none;min-height:0!important;padding:4px 8px!important;font-size:11px!important;border-radius:99px;background:none;color:var(--tx);border:1px solid var(--line)}
+#boot-screen .by{letter-spacing:.3em;text-transform:uppercase;color:#e3b35a;font-size:.7rem;margin:-8px 0 16px}
+.byline{text-align:center;color:var(--dim);font-size:.75rem;letter-spacing:.08em;margin:14px 0 4px}
