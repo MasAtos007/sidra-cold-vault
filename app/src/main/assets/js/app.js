@@ -139,7 +139,48 @@ function go(t) {
 // ---------- Vault ----------
 const NETS = [[97453, 'Sidra Chain', 'SDA', '#1f7a5a'], [1, 'Ethereum', 'ETH', '#5b67b7'], [56, 'BNB Smart Chain', 'BNB', '#8a6d12'],
   [137, 'Polygon', 'POL', '#7442c8'], [42161, 'Arbitrum One', 'ARB', '#24689c'], [8453, 'Base', 'BASE', '#2151d1']];
-const icon = n => `<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="${n[3]}"/><text x="19" y="23" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${n[2]}</text></svg>`;
+const NET_SVG = {
+  97453: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="sidraGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#4A453E"/>
+      <stop offset="50%" stop-color="#A66D24"/>
+      <stop offset="100%" stop-color="#F7931E"/>
+    </linearGradient>
+  </defs>
+  <circle cx="16" cy="16" r="16" fill="#121417"/>
+  <g transform="translate(3, 3) scale(0.05078125)">
+    <path fill="url(#sidraGrad)" fill-rule="evenodd" d="M184,257L184,260L185,262L190,268L190,270L195,277L198,285L198,289L201,293L201,296L203,298L203,301L211,312L218,318L226,322L234,324L243,324L252,322L257,319L259,312L259,301L256,295L256,292L252,283L249,278L241,270L233,264L227,261L224,261L222,259L219,259L217,257L211,257L209,255L188,255Z M224,138L214,141L240,144L263,155L265,158L265,186L258,189L228,175L201,175L193,179L185,188L183,205L190,217L203,226L224,234L256,252L273,272L279,294L277,319L265,342L248,357L231,365L214,369L233,370L281,362L302,352L320,333L326,318L328,295L324,277L315,262L303,252L289,245L304,233L314,212L314,187L305,167L295,157L273,145L249,139Z M257,29L189,91L93,92L92,189L29,254L93,324L93,416L188,418L255,482L323,418L415,418L417,325L482,256L417,187L416,92L321,91Z M255,65L310,118L390,119L391,199L444,256L391,312L389,391L312,391L255,445L199,391L120,390L119,311L66,257L120,199L121,118L199,118Z"/>
+  </g>
+</svg>`,
+  1: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="16" fill="#627EEA"/>
+  <path fill="#FFFFFF" fill-opacity="0.6" d="M16.498 4v8.87l7.497 3.35z"/>
+  <path fill="#FFFFFF" d="M16.498 4L9 16.22l7.498-3.35z"/>
+  <path fill="#FFFFFF" fill-opacity="0.6" d="M16.498 21.968v6.027L24 17.616z"/>
+  <path fill="#FFFFFF" d="M16.498 27.995v-6.028L9 17.616z"/>
+  <path fill="#FFFFFF" fill-opacity="0.2" d="M16.498 20.573l7.497-4.353-7.497-3.348z"/>
+  <path fill="#FFFFFF" fill-opacity="0.6" d="M9 16.22l7.498 4.353v-7.701z"/>
+</svg>`,
+  56: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="16" fill="#F3BA2F"/>
+  <path fill="#FFFFFF" d="M12.116 14.404L16 10.52l3.886 3.886 2.26-2.26L16 6l-6.144 6.144 2.26 2.26zM6 16l2.26-2.26L10.52 16l-2.26 2.26L6 16zm6.116 1.596L16 21.48l3.886-3.886 2.26 2.259L16 26l-6.144-6.144-.003-.003 2.263-2.257zM21.48 16l2.26-2.26L26 16l-2.26 2.26L21.48 16zm-3.188-.002h.002V16L16 18.294l-2.291-2.29-.004-.004.004-.003.401-.402.195-.195L16 13.706l2.293 2.293z"/>
+</svg>`,
+  137: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="16" fill="#8247E5"/>
+  <path fill="#FFFFFF" d="M21.092 12.693c-.369-.215-.848-.215-1.254 0l-2.879 1.687-1.955 1.113-2.879 1.687c-.369.215-.848.215-1.254 0l-2.25-1.328c-.369-.215-.627-.61-.627-1.04v-2.62c0-.43.221-.825.627-1.04l2.25-1.292c.369-.215.848-.215 1.254 0l2.25 1.292c.369.215.627.61.627 1.04v1.687l1.955-1.149v-1.687c0-.43-.221-.825-.627-1.04l-4.17-2.44c-.369-.215-.848-.215-1.254 0L6.69 9.006c-.406.215-.627.61-.627 1.04v4.916c0 .43.221.825.627 1.04l4.207 2.44c.369.215.848.215 1.254 0l2.879-1.651 1.955-1.148 2.879-1.651c.369-.215.848-.215 1.254 0l2.25 1.292c.369.215.627.61.627 1.04v2.62c0 .43-.221.825-.627 1.04l-2.213 1.328c-.369.215-.848.215-1.254 0l-2.25-1.292c-.369-.215-.627-.61-.627-1.04v-1.687l-1.955 1.148v1.687c0 .43.221.825.627 1.04l4.207 2.44c.369.215.848.215 1.254 0l4.207-2.44c.369-.215.627-.61.627-1.04v-4.916c0-.43-.221-.825-.627-1.04l-4.244-2.476z"/>
+</svg>`,
+  42161: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="16" fill="#213147"/>
+  <path fill="#12AAFF" d="M16.58 17.64l-1.92 5.29 1.66.96 2.89-7.96-1.45-2.51-1.18 4.22zm3.56-2.06l-2.49 6.86 1.66.96 3.72-10.25-1.45-2.51-1.44 4.94z"/>
+  <path fill="#FFFFFF" d="M15.16 7.52L8.4 19.23l2.21 1.28 5.25-9.09 2.38 4.12 2.21-1.28-3.89-6.74c-.31-.54-1.09-.54-1.4 0zm-1.1 7.64l-2.31 4 2.21 1.28 1.2-2.08-1.1-3.2z"/>
+</svg>`,
+  8453: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <circle cx="16" cy="16" r="16" fill="#0052FF"/>
+  <path fill="#FFFFFF" d="M15.98 24.5c4.69 0 8.5-3.81 8.5-8.5s-3.81-8.5-8.5-8.5c-4.43 0-8.07 3.39-8.46 7.72h11.23v1.56H7.52c.39 4.33 4.03 7.72 8.46 7.72z"/>
+</svg>`,
+};
+const icon = n => NET_SVG[n[0]] || '';
 function vaultView() {
   const a = Vault.accounts(); if (sel >= a.length) sel = 0; const cur = a[sel];
   root.innerHTML = `<h2>Vault</h2><label class="dim">Ganti Wallet<select id="ws">${Vault.wallets().map(w => `<option value="${w.id}" ${w.id === Vault.walletId() ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
@@ -230,7 +271,7 @@ function settingsView() {
     + (Vault.hidden() ? item('s3b', 'Kembali ke Dompet Utama', 'Keluar dari dompet rahasia') : '')
     + item('s5', 'Kelola Dompet', 'Tambah, ganti, ubah nama, atau hapus dompet') + item('s7', 'Lihat Private Key Akun Ini', 'Tampil 30 detik untuk akun yang sedang dipilih')
     + item('s6', 'Riwayat Tanda Tangan', 'Daftar transaksi Dompet Utama yang pernah ditandatangani')
-    + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger');
+    + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger') + '<p class="byline">Sidra Cold Vault · by atos</p>';
   $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString(i18n.lang === 'en' ? 'en-US' : 'id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
   $('#s1').onclick = async () => { const o = await askPin('PIN lama'); if (!o) return; const n = await newPin(); if (!n) return;
     try { await Vault.changePin(o, n); toast('PIN diganti'); } catch (e) { e.message === 'WIPED' ? boot() : toast(e.message); } };
