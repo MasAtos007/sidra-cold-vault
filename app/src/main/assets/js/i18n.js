@@ -192,7 +192,25 @@ Simpan=>Save
 Buka=>Open
 Hapus=>Delete
 Reset=>Reset
-Kembali=>Back`;
+Kembali=>Back
+Sidik Jari: AKTIF=>Fingerprint: ON
+Sidik Jari: NONAKTIF=>Fingerprint: OFF
+Ketuk untuk menonaktifkan=>Tap to turn off
+Buka vault tanpa mengetik PIN=>Unlock the vault without typing your PIN
+PIN untuk mengaktifkan sidik jari=>PIN to enable fingerprint
+Sidik jari aktif ✓=>Fingerprint enabled ✓
+Sidik jari dinonaktifkan=>Fingerprint disabled
+Aktifkan sidik jari?=>Enable fingerprint?
+Buka vault dan konfirmasi PIN dengan sidik jari, tanpa mengetik. PIN tetap menjadi cadangan.=>Unlock the vault and confirm PIN prompts with your fingerprint, no typing. Your PIN stays as backup.
+Aktifkan=>Enable
+Nanti=>Later
+Sidik jari belum didaftarkan di HP atau tidak didukung=>No fingerprint enrolled on this phone, or not supported
+Sidik jari berubah. Aktifkan ulang di Settings=>Fingerprints changed. Re-enable it in Settings
+Terlalu banyak percobaan. Coba lagi nanti atau pakai PIN=>Too many attempts. Try again later or use your PIN
+Sidik jari gagal, pakai PIN=>Fingerprint failed, use your PIN
+PIN diganti, sidik jari diperbarui=>PIN changed, fingerprint updated
+PIN diganti. Sidik jari dinonaktifkan, aktifkan ulang di Settings=>PIN changed. Fingerprint disabled, re-enable it in Settings
+Sidik jari dinonaktifkan: PIN tersimpan tidak cocok. Masukkan PIN.=>Fingerprint disabled: stored PIN no longer matches. Enter your PIN.`;
   const D = {}, P = [];
   SRC.split('\n').forEach(l => {
     const i = l.indexOf('=>'), a = l.slice(0, i), b = l.slice(i + 2);
@@ -235,7 +253,7 @@ Kembali=>Back`;
   function set(l) {
     lang = l; try { localStorage.setItem('cv_lang', l); } catch (e) {}
     document.documentElement.lang = l; walk(document.body);
-    const b = document.getElementById('lang'); if (b) b.textContent = '🌐 ' + l.toUpperCase();
+    const b = document.getElementById('lang'); if (b) { const k = b.querySelector('.kl'); if (k) k.textContent = l.toUpperCase(); else b.textContent = '🌐 ' + l.toUpperCase(); }
   }
   window.i18n = { get lang() { return lang; }, set };
   document.addEventListener('DOMContentLoaded', () => {
