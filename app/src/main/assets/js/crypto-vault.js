@@ -37,7 +37,7 @@ const Vault = (() => {
     return { ...base, first: f, pass: pass || '', accounts, pub: { key: k.publicKey, chain: k.chainCode, fp: r.fingerprint, pfp: k.parentFingerprint } };
   }
   const save = async (d, pin) => localStorage.setItem(K, JSON.stringify({ blob: await enc(pin, d) }));
-  function wipe() { localStorage.clear(); sessionStorage.clear(); S = null; }
+  function wipe() { localStorage.clear(); sessionStorage.clear(); S = null; try { window.SidraBio && window.SidraBio.disable(); } catch (e) {} }
   async function open(pin) {
     const m = meta(), f = (+localStorage.getItem(F) || 0) + 1;
     localStorage.setItem(F, f);                         // hitung SEBELUM mencoba dekripsi
