@@ -226,6 +226,7 @@ Sidik jari dinonaktifkan: PIN tersimpan tidak cocok. Masukkan PIN.=>Fingerprint 
     return out === undefined ? s : s.match(/^\s*/)[0] + out + s.match(/\s*$/)[0];
   };
   function text(n) {
+    if (n.parentElement && n.parentElement.closest('#keypad,#langind')) return;   // tombol virtual & indikator bahasa: statis, tidak diterjemahkan otomatis
     if (n.__o === undefined || (n.__s !== undefined && n.nodeValue !== n.__s)) n.__o = n.nodeValue;
     const out = lang === 'en' ? tr(n.__o) : n.__o;
     if (out !== n.nodeValue) n.nodeValue = out;
@@ -253,7 +254,8 @@ Sidik jari dinonaktifkan: PIN tersimpan tidak cocok. Masukkan PIN.=>Fingerprint 
   function set(l) {
     lang = l; try { localStorage.setItem('cv_lang', l); } catch (e) {}
     document.documentElement.lang = l; walk(document.body);
-    const b = document.getElementById('lang'); if (b) { const k = b.querySelector('.kl'); if (k) k.textContent = l.toUpperCase(); else b.textContent = '🌐 ' + l.toUpperCase(); }
+    // Tombol virtual LANG tetap statis; indikator bahasa di header (seperti v96) hanya tampilan
+    const ind = document.getElementById('langind'); if (ind) ind.textContent = '🌐 ' + l.toUpperCase();
   }
   window.i18n = { get lang() { return lang; }, set };
   document.addEventListener('DOMContentLoaded', () => {
