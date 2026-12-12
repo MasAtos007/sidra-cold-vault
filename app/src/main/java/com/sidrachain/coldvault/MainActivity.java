@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.WindowManager;
 import android.webkit.*;
@@ -79,6 +80,10 @@ public class MainActivity extends Activity {
         });
 
         syncOfflineStatusToWebView();
+        // Jembatan sidik jari (API 28+), dipasang sebelum loadUrl
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            web.addJavascriptInterface(new BioBridge(this, web), "SidraBio");
+        }
         web.loadUrl("https://" + HOST + "/assets/index.html");
     }
 
