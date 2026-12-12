@@ -10,6 +10,25 @@ Sidra Cold Vault turns a spare Android phone into a dedicated, QR-based hardware
 
 ---
 
+## Why this wallet does not show your balance
+
+**Short answer:** because it is offline on purpose.
+
+Think of Sidra Cold Vault as a **safe with no window**. It holds your keys and can approve ("sign") a payment, but it cannot look outside at the blockchain, so it has no way to know how much you own. That is exactly what keeps your keys safe.
+
+**MetaMask is the window.** It is online, so it can see the blockchain and your balance, but it never holds your keys. You connect the two with QR codes:
+
+1. In Sidra Cold Vault, open **Vault** and choose **MetaMask QR**.
+2. In MetaMask, choose *Add account or hardware wallet > Hardware Wallet > QR-based* and scan the QR.
+3. Your account now appears in MetaMask **with its balance**. Your funds never left the blockchain, and your keys never left the offline phone.
+4. To send, MetaMask shows a QR, the vault scans it, you check the details and approve with your PIN, and the vault shows a signature QR for MetaMask to scan.
+
+So an empty-looking vault is normal. **Check your balance in MetaMask (or on the block explorer), not in this app.**
+
+![Why the balance is not shown](https://raw.githubusercontent.com/MasAtos007/sidra-cold-vault/main/docs/screenshots/en-12-why-no-balance.png)
+
+---
+
 ## Security model
 
 **Why offline matters.** The app is built without the `INTERNET` and `ACCESS_NETWORK_STATE` permissions, so the app itself cannot send data over a network. That alone makes it considerably safer than a typical hot wallet, even on a phone that is sometimes connected. However, the air-gap is a property of the *device*, not only of the app: the operating system, other installed apps, keyboards, backups and malware are all outside this app's control. For the intended level of protection, use a dedicated phone and keep it offline permanently.
