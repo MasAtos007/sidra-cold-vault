@@ -9,10 +9,10 @@ const QRS = (() => {
   function show(el, text) {
     clearInterval(timer); el.innerHTML = '';
     if (text.length <= CH) return draw(el, text);
-    const id = Math.random().toString(36).slice(2, 8), parts = text.match(new RegExp('[\\s\\S]{1,' + CH + '}', 'g')), n = parts.length;
+    const parts = sqr.frames(text), n = parts.length;
     const box = document.createElement('div'), cap = document.createElement('div'); cap.className = 'dim'; el.append(box, cap);
     let i = 0;
-    const tick = () => { box.innerHTML = ''; draw(box, `SCV1|${id}|${i + 1}/${n}|${parts[i]}`); cap.textContent = `Part ${i + 1}/${n}`; i = (i + 1) % n; };
+    const tick = () => { box.innerHTML = ''; draw(box, parts[i]); cap.textContent = `Part ${i + 1}/${n}`; i = (i + 1) % n; };
     tick(); timer = setInterval(tick, 250);
   }
   async function stop() {   // hentikan stream kamera sepenuhnya
@@ -29,6 +29,12 @@ const QRS = (() => {
         dec.receivePart(txt.toLowerCase());
         if (!dec.isComplete()) return onProgress && onProgress(`Memindai ${Math.round(dec.estimatedPercentComplete() * 100)}%`);
         done = true; return onText(dec.isSuccess() ? dec.resultUR() : '');
+      }
+      if (txt.startsWith('SQR1|')) {
+        const r = sqr.add(asm, txt); if (!r) return;
+        if (r.bad) return onProgress && onProgress('CRC QR tidak cocok, pindai ulang');
+        if (r.full === undefined) return onProgress && onProgress(`Chunk ${r.got}/${r.n}`);
+        return onText(r.full);
       }
       if (!txt.startsWith('SCV1|')) return onText(txt);
       const [, id, pos, ...rest] = txt.split('|'), [i, n] = pos.split('/').map(Number);
@@ -82,6 +88,15 @@ const QRS = (() => {
     return new URLib.ETHSignature(sig, req.rid).toUREncoder(100);
   }
 
+  // Protokol multi-frame SidraWallet: SQR1|i|n|crc32|potongan
+  const sqr = {
+    crc32(str) { let c, r = 0xFFFFFFFF; for (let i = 0; i < str.length; i++) { r ^= str.charCodeAt(i) & 0xFF; for (let k = 0; k < 8; k++) r = r & 1 ? 0xEDB88320 ^ (r >>> 1) : r >>> 1; } return ((r ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, '0'); },
+    frames(text) { const n = Math.ceil(text.length / CH), c = sqr.crc32(text); return Array.from({ length: n }, (_, i) => `SQR1|${i + 1}|${n}|${c}|${text.slice(i * CH, (i + 1) * CH)}`); },
+    add(a, txt) { const p = txt.split('|'), i = +p[1], n = +p[2]; if (!(i >= 1 && i <= n && n <= 80)) return null;
+      const q = a['q' + p[3]] = a['q' + p[3]] || { n, p: {} }; q.p[i] = p.slice(4).join('|');
+      const got = Object.keys(q.p).length; if (got < n) return { got, n };
+      const full = Array.from({ length: n }, (_, k) => q.p[k + 1]).join(''); return sqr.crc32(full) === p[3] ? { full } : (delete a['q' + p[3]], { bad: 1 }); }
+  };
   function parse(t) {
     if (typeof t !== 'string') return parseUR(t);
     t = t.trim();
@@ -147,5 +162,5 @@ const QRS = (() => {
     const m = req.enc === 'hex' ? U.arrayify(req.message) : req.message;
     return JSON.stringify({ type: 'sidra-signature', v: 1, id: req.id || null, address: wallet.address, signature: await wallet.signMessage(m) });
   }
-  return { show, animate, pairing, signUR, scan, stop, parse, describe, signTx, signMsg };
+  return { sqr, show, animate, pairing, signUR, scan, stop, parse, describe, signTx, signMsg };
 })();
