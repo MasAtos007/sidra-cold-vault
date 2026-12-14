@@ -102,7 +102,11 @@ const QRS = (() => {
     t = t.trim();
     if (t[0] === '{') {
       const o = JSON.parse(t);
-      if (o.type === 'sidra-unsigned-tx') return { kind: 'tx', tx: o.tx, from: o.from || o.tx.from, id: o.id, meta: o.meta };
+      if (o.type === 'sidra-unsigned-tx') {   // FIX: SidraWallet mengirim format DATAR (tanpa pembungkus "tx"); format lama ber-"tx" tetap didukung
+        const tx = o.tx || { to: o.to, value: o.value, data: o.data, nonce: o.nonce, gasLimit: o.gasLimit, gasPrice: o.gasPrice, chainId: o.chainId };
+        if (tx.chainId != null) tx.chainId = Number(tx.chainId);
+        return { kind: 'tx', tx, from: o.from || tx.from, id: o.id, meta: o.meta };
+      }
       if (o.type === 'sidra-sign-message') return { kind: 'msg', message: o.message, enc: o.encoding || 'utf8', from: o.address, id: o.id };
       throw new Error('Format QR tidak dikenal');
     }
