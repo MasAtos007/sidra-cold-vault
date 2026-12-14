@@ -107,3 +107,4 @@ body{height:100vh;height:100svh;min-height:560px;overflow:hidden}
 .numpad .biokey{color:#2ee6d0}.numpad .biokey svg{width:1.35rem;height:1.35rem;display:block;margin:0 auto}
 #boot-screen .by{letter-spacing:.3em;text-transform:uppercase;color:#e3b35a;font-size:.7rem;margin:-8px 0 16px}
 .byline{text-align:center;color:var(--dim);font-size:.75rem;letter-spacing:.08em;margin:14px 0 4px}
+.tut .tstep{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.tut .thead{display:flex;align-items:center;gap:8px}.tut .tn{flex:none;width:1.5rem;height:1.5rem;border-radius:50%;background:#E3B35A;color:#111;display:grid;place-items:center;font-size:.8rem}.tut p{margin:6px 0;font-size:.85rem}.tut .shot{max-width:240px;margin:8px auto 0}
