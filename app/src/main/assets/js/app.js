@@ -223,15 +223,15 @@ function vaultView() {
   <div class="list">${a.map((x, i) => `<button class="acct ${i === sel ? 'active' : ''}" data-i="${i}"><b>${esc(x.name)}</b><code>${x.address}</code></button>`).join('')}</div>
   <div class="row"><button class="ghost sm" id="rn">Edit Nama</button>${Vault.isHD() ? '<button class="ghost sm" id="add">+ Akun</button><button class="ghost sm" id="del">Hapus Akun</button>' : ''}</div>
   <button class="wide ghost" id="pk">Lihat Private Key Akun Ini</button>
-  <div class="card qrcard"><div class="seg"><button id="q0">MetaMask QR</button><button id="q2">Address 0x</button></div><div class="dim" id="hint"></div><div id="qr"></div><div class="addr">${addrHtml(cur.address)}<button class="ghost sm" id="cp">Salin</button></div>
+  <div class="card qrcard"><div class="seg"><button id="q0">QR Sync (Khusus MetaMask)</button><button id="q2">QR Alamat (Untuk SidraWallet)</button></div><div class="dim" id="hint"></div><div id="qr"></div><div class="addr">${addrHtml(cur.address)}<button class="ghost sm" id="cp">Salin</button></div>
 </div><details class="guide"><summary>Kenapa saldo tidak tampil?</summary><p>Dompet ini bekerja offline, jadi tidak bisa melihat blockchain dan tidak menampilkan saldo. Dana Anda tetap aman di blockchain. Untuk melihat saldo, tambahkan dompet ini sebagai Hardware Wallet di MetaMask dengan memindai QR di sini (pilih MetaMask QR). Saldo akan tampil di MetaMask, sedangkan kunci tetap di HP offline ini.</p></details><h3 class="nh">Jaringan</h3><p class="dim">Alamat Anda sama di semua jaringan ini. Ketuk untuk melihat Chain ID dan QR terima.</p><div class="list">${NETS.map((n, i) => `<button class="net" data-n="${i}">${icon(n)}<span><b>${n[1]}</b><small>${n[2]}</small></span>${i ? '' : '<em>Main Network</em>'}</button>`).join('')}</div>`;
   const q = m => { [0, 2].forEach(i => $('#q' + i).classList.toggle('active', i === m));
-    $('#hint').textContent = m ? 'Alamat publik standar untuk menerima koin atau dipantau (Watch-Only) di SidraWallet' : 'Pindai lewat MetaMask / Rabby (Connect Hardware Wallet > QR-based)';
+    $('#hint').textContent = m ? 'Mode untuk menghubungkan ke aplikasi SidraWallet. Pindai QR ini di SidraWallet.' : 'Mode ini hanya untuk fitur Connect Hardware Wallet di MetaMask (QR-based).';
     if (m) return QRS.show($('#qr'), cur.address);
     QRS.stop();
     if (!Vault.isHD()) { $('#qr').textContent = 'Butuh wallet seed phrase'; return; }
     try { QRS.pairing($('#qr'), Vault.pub()); } catch (e) { $('#qr').textContent = 'QR pairing gagal: ' + e.message; } };
-  q(Vault.isHD() ? 0 : 2); [0, 2].forEach(i => $('#q' + i).onclick = () => q(i));
+  q(2); [0, 2].forEach(i => $('#q' + i).onclick = () => q(i));
   $('#cp').onclick = () => { const t = document.createElement('textarea'); t.value = cur.address; document.body.append(t); t.select();
     const ok = document.execCommand('copy'); t.remove(); toast(ok ? 'Alamat disalin' : 'Gagal menyalin'); };
   root.querySelectorAll('.net').forEach(b => b.onclick = () => { const n = NETS[b.dataset.n];
@@ -306,6 +306,7 @@ function settingsView() {
     + item('s3', 'Buka Hidden Vault', 'Masuk ke dompet rahasia dengan kata tambahan')
     + (Vault.hidden() ? item('s3b', 'Kembali ke Dompet Utama', 'Keluar dari dompet rahasia') : '')
     + item('s5', 'Kelola Dompet', 'Tambah, ganti, ubah nama, atau hapus dompet') + item('s7', 'Lihat Private Key Akun Ini', 'Tampil 30 detik untuk akun yang sedang dipilih')
+    + item('s9', 'Panduan SDA Wallet', 'Tautkan Vault ke SDA Wallet dan kirim SDA')
     + item('s6', 'Riwayat Tanda Tangan', 'Daftar transaksi Dompet Utama yang pernah ditandatangani')
     + item('s4', 'Reset', 'Hapus permanen semua data dompet di HP ini', 'danger') + '<p class="byline">Sidra Cold Vault · by atos</p>';
   $('#s6').onclick = () => ask('Riwayat Tanda Tangan', history_().map(h => `<div class="kv"><b>${new Date(h.t).toLocaleString(i18n.lang === 'en' ? 'en-US' : 'id-ID')}, Chain ID ${esc(h.c)}</b>${esc(h.v)}<br><code>${esc(h.to || 'Deploy kontrak')}</code></div>`).join('') || '<p class="dim">Belum ada transaksi yang ditandatangani.</p>', 'Selesai', null, null, 'Tutup');
@@ -338,7 +339,7 @@ function settingsView() {
     if (v) withPin('PIN untuk membuka hidden vault', async pin => { await Vault.unlock(pin, v.pp); sel = 0; go('vault'); toast('Hidden vault aktif'); });
   };
   const b = $('#s3b'); if (b) b.onclick = () => withPin('PIN untuk dompet utama', async pin => { await Vault.unlock(pin, ''); sel = 0; go('vault'); });
-  $('#s5').onclick = manageView; $('#s7').onclick = showKey;
+  $('#s5').onclick = manageView; $('#s7').onclick = showKey; $('#s9').onclick = () => { pageBack = () => go('settings'); tutorialView(root); root.scrollTop = 0; };
   $('#s4').onclick = async () => { const v = await ask('Hapus semua data?', '<p class="dim">Seed & kunci terhapus permanen. Pastikan Anda sudah punya backup.</p>', 'Hapus'); if (v) { Vault.wipe(); boot(); } };
 }
 
