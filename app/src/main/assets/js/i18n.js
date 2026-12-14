@@ -175,6 +175,13 @@ Kamera gagal: §=>Camera failed: §
 Kata tidak ada di kamus BIP-39: §=>Word not in the BIP-39 wordlist: §
 Kenapa saldo tidak tampil?=>Why is my balance not shown?
 Dompet ini bekerja offline, jadi tidak bisa melihat blockchain dan tidak menampilkan saldo. Dana Anda tetap aman di blockchain. Untuk melihat saldo, tambahkan dompet ini sebagai Hardware Wallet di MetaMask dengan memindai QR di sini (pilih MetaMask QR). Saldo akan tampil di MetaMask, sedangkan kunci tetap di HP offline ini.=>This wallet works offline, so it cannot see the blockchain and does not show a balance. Your funds are still safe on the blockchain. To see your balance, add this wallet to MetaMask as a Hardware Wallet by scanning the QR here (choose MetaMask QR). The balance then appears in MetaMask, while the keys stay on this offline phone.
+QR Alamat (Untuk SidraWallet)=>Address QR (For SidraWallet)
+QR Sync (Khusus MetaMask)=>Sync QR (MetaMask Only)
+Mode untuk menghubungkan ke aplikasi SidraWallet. Pindai QR ini di SidraWallet.=>Use this mode to connect to the SidraWallet app. Scan this QR in SidraWallet.
+Mode ini hanya untuk fitur Connect Hardware Wallet di MetaMask (QR-based).=>This mode is only for MetaMask's Connect Hardware Wallet feature (QR-based).
+Verifikasi transaksi=>Verify transaction
+Panduan SDA Wallet=>SDA Wallet Guide
+Tautkan Vault ke SDA Wallet dan kirim SDA=>Link the Vault to SDA Wallet and send SDA
 Dompet §=>Wallet §
 Akun §=>Account §
 PIN salah. Sisa percobaan: §=>Wrong PIN. Attempts left: §
@@ -253,7 +260,7 @@ Sidik jari dinonaktifkan: PIN tersimpan tidak cocok. Masukkan PIN.=>Fingerprint 
   })).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
   function set(l) {
     lang = l; try { localStorage.setItem('cv_lang', l); } catch (e) {}
-    document.documentElement.lang = l; walk(document.body);
+    document.documentElement.lang = l; walk(document.body); document.dispatchEvent(new Event('langchange'));
     // Tombol virtual LANG tetap statis; indikator bahasa di header (seperti v96) hanya tampilan
     const ind = document.getElementById('langind'); if (ind) ind.textContent = '🌐 ' + l.toUpperCase();
   }
