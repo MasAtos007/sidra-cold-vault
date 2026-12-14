@@ -31,11 +31,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        // [TEST-MODE] FLAG_SECURE dinonaktifkan sementara agar screen cast / floating window bisa diuji.
-        // WAJIB diaktifkan kembali sebelum rilis (restore dari backup_original/).
-        // ORIGINAL: // Blokir screenshot & preview recent apps
-        // ORIGINAL: getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
-        // getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        // Blokir screenshot & preview recent apps
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         web = new WebView(this);
         setContentView(web);
 
